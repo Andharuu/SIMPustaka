@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'motion/react'
 import { IconCheck, IconChevronDown, IconSearch } from './Icons.jsx'
 
 /**
@@ -153,8 +154,15 @@ export default function Select({
         <IconChevronDown className="select__chevron" />
       </button>
 
+      <AnimatePresence>
       {open ? (
-        <div className="select__popover">
+        <motion.div
+          className="select__popover"
+          initial={{ opacity: 0, y: -6, scaleY: 0.96 }}
+          animate={{ opacity: 1, y: 0, scaleY: 1 }}
+          exit={{ opacity: 0, y: -4, scaleY: 0.98, transition: { duration: 0.12 } }}
+          transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+        >
           {searchable ? (
             <div className="select__search">
               <IconSearch className="select__search-icon" />
@@ -200,8 +208,9 @@ export default function Select({
               <li className="select__empty">{emptyText}</li>
             ) : null}
           </ul>
-        </div>
+        </motion.div>
       ) : null}
+      </AnimatePresence>
     </div>
   )
 }

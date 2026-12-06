@@ -6,6 +6,7 @@ public record BookResponse(
         String title,
         String author,
         String category,
-        int stock,
+        int totalCopies,
+        int availableCopies,
         boolean available) {
 }

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 /**
  * Menganimasikan angka dari nilai sebelumnya ke nilai baru.
@@ -53,6 +53,55 @@ export function useCountUp(target, duration = 620) {
   }, [target, duration])
 
   return value
+}
+
+/**
+ * Paginasi sisi klien. Halaman kembali ke 1 saat `resetKey` berubah (mis. kata kunci)
+ * dan otomatis dijepit bila jumlah data menyusut.
+ */
+export function usePagination(items, pageSize = 12, resetKey = '') {
+  const [page, setPage] = useState(1)
+
+  useEffect(() => {
+    setPage(1)
+  }, [resetKey])
+
+  const total = items.length
+  const pageCount = Math.max(1, Math.ceil(total / pageSize))
+  const current = Math.min(page, pageCount)
+
+  const pageItems = useMemo(
+    () => items.slice((current - 1) * pageSize, current * pageSize),
+    [items, current, pageSize],
+  )
+
+  return {
+    pageItems,
+    page: current,
+    pageCount,
+    pageSize,
+    total,
+    from: total === 0 ? 0 : (current - 1) * pageSize + 1,
+    to: Math.min(total, current * pageSize),
+    setPage: (next) => setPage(Math.min(Math.max(1, next), pageCount)),
+  }
+}
+
+/** Tema terang/gelap. Pilihan disimpan di localStorage; default mengikuti sistem. */
+export function useTheme() {
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme || 'light')
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    try {
+      localStorage.setItem('simpustaka-theme', theme)
+    } catch {
+      // Penyimpanan diblokir: tema tetap berlaku untuk sesi ini.
+    }
+  }, [theme])
+
+  const toggle = () => setTheme((current) => (current === 'dark' ? 'light' : 'dark'))
+  return [theme, toggle]
 }
 
 /** Menunda flag true agar skeleton tidak berkedip pada respons cepat. */

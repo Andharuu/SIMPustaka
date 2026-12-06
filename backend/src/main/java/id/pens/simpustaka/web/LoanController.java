@@ -36,7 +36,11 @@ public class LoanController {
 
     /** Riwayat seluruh transaksi, atau hanya transaksi aktif bila {@code active=true}. */
     @GetMapping
-    public List<LoanResponse> list(@RequestParam(name = "active", required = false) Boolean active) {
+    public List<LoanResponse> list(@RequestParam(name = "active", required = false) Boolean active,
+                                   @RequestParam(name = "overdue", required = false) Boolean overdue) {
+        if (Boolean.TRUE.equals(overdue)) {
+            return DtoMapper.toLoans(libraryManager.getOverdueLoans(null));
+        }
         if (Boolean.TRUE.equals(active)) {
             return DtoMapper.toLoans(libraryManager.getActiveLoans());
         }
@@ -53,6 +57,12 @@ public class LoanController {
     @ResponseStatus(HttpStatus.CREATED)
     public LoanResponse borrow(@Valid @RequestBody LoanRequest request) {
         Loan loan = libraryManager.borrowBook(request.memberId(), request.bookId(), request.loanDate());
+        return DtoMapper.toLoan(loan, !loan.isReturned());
+    }
+
+    @PostMapping("/{id}/renew")
+    public LoanResponse renew(@PathVariable String id) {
+        Loan loan = libraryManager.renewLoan(id, null);
         return DtoMapper.toLoan(loan, !loan.isReturned());
     }
 

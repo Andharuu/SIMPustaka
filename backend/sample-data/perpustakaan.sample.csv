@@ -1,0 +1,169 @@
+# SIMPustaka data contoh - format: record per baris, pemisah ';'
+[BOOK]
+B-001;Algoritma dan Pemrograman;Rinaldi Munir;Informatika;4;4
+B-002;Struktur Data;Rosa A. S.;Informatika;4;5
+B-003;Algoritma dan Struktur Data;Clifford A. Shaffer;Informatika;2;3
+B-004;Dasar-Dasar Algoritma;Thomas H. Cormen;Informatika;2;2
+B-005;Pengantar Ilmu Komputer;J. Glenn Brookshear;Informatika;4;4
+B-006;Logika Informatika;Rinaldi Munir;Informatika;3;3
+B-007;Matematika Diskrit untuk Informatika;Rinaldi Munir;Matematika;5;5
+B-008;Teori Bahasa dan Automata;John E. Hopcroft;Informatika;2;2
+B-009;Pemrograman Berorientasi Objek;Budi Raharjo;Informatika;6;6
+B-010;Pemrograman Java untuk Pemula;Budi Raharjo;Informatika;4;5
+B-011;Pemrograman Python Praktis;Mark Lutz;Informatika;3;4
+B-012;Pemrograman C++ Modern;Herbert Schildt;Informatika;3;3
+B-013;Pemrograman Web Modern;Abdul Kadir;Informatika;5;5
+B-014;Pengantar Teknologi Informasi;Abdul Kadir;Umum;4;4
+B-015;Kecerdasan Buatan;Suyanto;Informatika;3;3
+B-016;Machine Learning Dasar;Ethem Alpaydin;Informatika;0;0
+B-017;Pengolahan Citra Digital;Rinaldi Munir;Informatika;3;3
+B-018;Grafika Komputer;Donald Hearn;Informatika;0;0
+B-019;Interaksi Manusia dan Komputer;Ben Shneiderman;Informatika;0;2
+B-020;Rekayasa Perangkat Lunak Berorientasi Objek;Craig Larman;Rekayasa Perangkat Lunak;2;3
+B-021;Basis Data;Abdul Kadir;Basis Data;5;6
+B-022;Sistem Basis Data;Ramez Elmasri;Basis Data;4;4
+B-023;Konsep Sistem Basis Data;Abraham Silberschatz;Basis Data;3;3
+B-024;SQL untuk Pemula;Abdul Kadir;Basis Data;5;5
+B-025;Perancangan Basis Data;Fathansyah;Basis Data;4;4
+B-026;Basis Data Lanjut;Fathansyah;Basis Data;3;3
+B-027;Data Mining Konsep dan Aplikasi;Jiawei Han;Basis Data;2;2
+B-028;Data Warehouse Toolkit;Ralph Kimball;Basis Data;0;0
+B-029;NoSQL Distilled;Pramod Sadalage;Basis Data;2;2
+B-030;Basis Data Terdistribusi;M. Tamer Ozsu;Basis Data;1;2
+B-031;Pemodelan Data Praktis;Graeme Simsion;Basis Data;2;2
+B-032;Administrasi Basis Data MySQL;Abdul Kadir;Basis Data;4;4
+B-033;PostgreSQL Praktis;Regina Obe;Basis Data;2;2
+B-034;Big Data Analytics;Viktor Mayer;Basis Data;2;2
+B-035;Sistem Informasi Manajemen;Raymond McLeod;Umum;4;4
+B-036;Jaringan Komputer;Andrew S. Tanenbaum;Jaringan Komputer;4;5
+B-037;Computer Networking Top-Down;James Kurose;Jaringan Komputer;2;3
+B-038;Jaringan Komputer dan Internet;Behrouz Forouzan;Jaringan Komputer;4;4
+B-039;TCP/IP Illustrated;W. Richard Stevens;Jaringan Komputer;2;2
+B-040;Keamanan Jaringan Komputer;Budi Rahardjo;Jaringan Komputer;0;0
+B-041;Kriptografi Terapan;Bruce Schneier;Jaringan Komputer;2;2
+B-042;Wireless Networking;Matthew Gast;Jaringan Komputer;2;2
+B-043;Administrasi Jaringan Linux;Evi Nemeth;Jaringan Komputer;3;3
+B-044;Cisco Networking Dasar;Todd Lammle;Jaringan Komputer;2;2
+B-045;Cloud Computing;Thomas Erl;Jaringan Komputer;3;3
+B-046;Virtualisasi dan Container;Nigel Poulton;Jaringan Komputer;3;3
+B-047;Internet of Things;Samuel Greengard;Jaringan Komputer;2;2
+B-048;Rekayasa Perangkat Lunak;Ian Sommerville;Rekayasa Perangkat Lunak;4;5
+B-049;Software Engineering;Roger Pressman;Rekayasa Perangkat Lunak;3;4
+B-050;Agile Software Development;Robert C. Martin;Rekayasa Perangkat Lunak;3;3
+B-051;Clean Code;Robert C. Martin;Rekayasa Perangkat Lunak;4;4
+B-052;Design Patterns;Erich Gamma;Rekayasa Perangkat Lunak;0;0
+B-053;Refactoring;Martin Fowler;Rekayasa Perangkat Lunak;3;3
+B-054;Test Driven Development;Kent Beck;Rekayasa Perangkat Lunak;2;2
+B-055;Manajemen Proyek Perangkat Lunak;Kathy Schwalbe;Rekayasa Perangkat Lunak;3;3
+B-056;Analisis dan Desain Sistem;Kenneth Kendall;Rekayasa Perangkat Lunak;4;4
+B-057;UML Distilled;Martin Fowler;Rekayasa Perangkat Lunak;3;3
+B-058;Software Architecture in Practice;Len Bass;Rekayasa Perangkat Lunak;2;2
+B-059;The DevOps Handbook;Gene Kim;Rekayasa Perangkat Lunak;2;2
+B-060;Sistem Operasi;Abraham Silberschatz;Sistem Operasi;4;5
+B-061;Modern Operating Systems;Andrew S. Tanenbaum;Sistem Operasi;4;4
+B-062;Sistem Operasi Linux;Abdul Kadir;Sistem Operasi;4;4
+B-063;Shell Scripting Praktis;Jason Cannon;Sistem Operasi;3;3
+B-064;Administrasi Sistem Linux;Evi Nemeth;Sistem Operasi;0;0
+B-065;Arsitektur Komputer;William Stallings;Sistem Operasi;3;3
+B-066;Organisasi Komputer;Carl Hamacher;Sistem Operasi;3;3
+B-067;Sistem Tertanam;Muhammad Ali Mazidi;Sistem Operasi;2;2
+B-068;Real-Time Systems;Jane W. S. Liu;Sistem Operasi;2;2
+B-069;Sistem Terdistribusi;George Coulouris;Sistem Operasi;2;2
+B-070;Kalkulus Jilid 1;James Stewart;Matematika;4;5
+B-071;Aljabar Linear Elementer;Howard Anton;Matematika;4;4
+B-072;Matematika Diskrit;Kenneth Rosen;Matematika;4;4
+B-073;Statistika dan Probabilitas;Ronald E. Walpole;Matematika;4;4
+B-074;Metode Numerik;Steven Chapra;Matematika;3;3
+B-075;Riset Operasi;Hamdy Taha;Matematika;2;2
+B-076;Logika Matematika;Elliot Mendelson;Matematika;0;0
+B-077;Teori Graf;Reinhard Diestel;Matematika;2;2
+B-078;Elektronika Dasar;Thomas L. Floyd;Elektronika;5;5
+B-079;Rangkaian Listrik;Charles Alexander;Elektronika;4;4
+B-080;Mikrokontroler AVR;Muhammad Ali Mazidi;Elektronika;3;3
+B-081;Sistem Digital;Thomas L. Floyd;Elektronika;4;4
+B-082;Pemrosesan Sinyal Digital;Alan Oppenheim;Elektronika;2;2
+B-083;Sensor dan Aktuator;Jacob Fraden;Elektronika;2;2
+B-084;Metodologi Penelitian Kuantitatif;Sugiyono;Umum;5;5
+B-085;Statistika untuk Penelitian;Sugiyono;Umum;4;4
+B-086;Manajemen Sumber Daya Manusia;Veithzal Rivai;Umum;3;3
+B-087;Kewirausahaan Teori dan Praktik;Geoffrey Meredith;Umum;3;3
+B-088;Etika Profesi Teknologi Informasi;Budi Rahardjo;Umum;0;0
+B-089;Komunikasi Bisnis;Djoko Purwanto;Umum;3;3
+B-090;Manajemen Pemasaran;Philip Kotler;Umum;4;4
+B-091;Akuntansi Dasar;Soemarso;Umum;3;3
+B-092;Ekonomi Manajerial;Vincent Gasperz;Umum;2;2
+B-093;Bahasa Indonesia Akademik;Eko Sugiarto;Umum;5;5
+B-094;Bahasa Inggris Teknik;Eko Sugiarto;Umum;4;4
+B-095;Pancasila dan Kewarganegaraan;Kaelan;Umum;0;0
+B-096;Psikologi Industri dan Organisasi;Stephen Robbins;Umum;3;3
+B-097;Kepemimpinan Organisasi;Gary Yukl;Umum;2;2
+B-098;Manajemen Risiko;Herman Darmawi;Umum;2;2
+B-099;Audit Sistem Informasi;Ron Weber;Umum;2;2
+B-100;Tata Kelola Teknologi Informasi;IT Governance Institute;Umum;0;0
+[MEMBER]
+STUDENT;A-001;Aulia Rahmawati;3125521001
+STUDENT;A-002;Bagas Prasetyo;3125521002
+STUDENT;A-003;Citra Dewi Lestari;3125521003
+STUDENT;A-004;Dimas Aryo Nugroho;3125521004
+STUDENT;A-005;Eka Putri Handayani;3125521005
+STUDENT;A-006;Fajar Ramadhan;3125521006
+STUDENT;A-007;Gita Nur Aisyah;3125521007
+STUDENT;A-008;Hendra Wijaya Kusuma;3125521008
+STUDENT;A-009;Indah Permata Sari;3125521009
+STUDENT;A-010;Joko Susilo;3125521010
+STUDENT;A-011;Kirana Maharani;3125521011
+STUDENT;A-012;Luthfi Hakim;3125521012
+STUDENT;A-013;Maya Anggraini;3125521013
+STUDENT;A-014;Naufal Abdurrahman;3125521014
+STUDENT;A-015;Oktavia Rizki Amanda;3125521015
+STUDENT;A-016;Putra Bagus Setiawan;3125521016
+STUDENT;A-017;Qori Aina Fadillah;3125521017
+STUDENT;A-018;Rangga Adi Saputra;3125521018
+STUDENT;A-019;Sinta Wulandari;3125521019
+STUDENT;A-020;Tegar Bayu Pratama;3125521020
+LECTURER;A-021;Dr. Bambang Setiawan, M.Kom.;197803122003121001
+LECTURER;A-022;Prof. Dr. Retno Wulandari, M.T.;197505202000122002
+LECTURER;A-023;Dr. Agus Purnomo, M.Kom.;198104152006041003
+LECTURER;A-024;Dr. Sri Hartati, M.Sc.;197910302005012004
+LECTURER;A-025;Dr. Yusuf Maulana, M.T.;198206252009121005
+LECTURER;A-026;Dr. Dewi Kartika, M.Kom.;197711182002122006
+LECTURER;A-027;Dr. Hendra Gunawan, M.Sc.;198309142010011007
+LECTURER;A-028;Dr. Lestari Ningsih, M.T.;197604222001122008
+LECTURER;A-029;Dr. Fauzan Akbar, M.Kom.;198501302012011009
+LECTURER;A-030;Dr. Ratna Sari, M.Si.;198012052004012010
+[LOAN]
+TRX-20261026-0001;A-001;B-001;2026-10-26;2026-11-02;2026-12-01;29000;29;RETURNED;0
+TRX-20261103-0002;A-001;B-002;2026-11-03;2026-11-10;;0;0;BORROWED;0
+TRX-20261113-0003;A-001;B-003;2026-11-13;2026-11-20;;0;0;BORROWED;0
+TRX-20261028-0004;A-005;B-010;2026-10-28;2026-11-04;;0;0;BORROWED;0
+TRX-20261114-0005;A-007;B-011;2026-11-14;2026-11-21;;0;0;BORROWED;0
+TRX-20261106-0006;A-009;B-020;2026-11-06;2026-11-13;;0;0;BORROWED;0
+TRX-20261021-0007;A-012;B-021;2026-10-21;2026-10-28;;0;0;BORROWED;0
+TRX-20261112-0008;A-015;B-030;2026-11-12;2026-11-19;;0;0;BORROWED;0
+TRX-20261109-0009;A-002;B-019;2026-11-09;2026-11-16;;0;0;BORROWED;0
+TRX-20261109-0010;A-006;B-019;2026-11-09;2026-11-16;;0;0;BORROWED;0
+TRX-20261016-0011;A-021;B-036;2026-10-16;2026-10-30;;0;0;BORROWED;0
+TRX-20261026-0012;A-021;B-037;2026-10-26;2026-11-09;;0;0;BORROWED;0
+TRX-20261105-0013;A-022;B-048;2026-11-05;2026-11-19;;0;0;BORROWED;0
+TRX-20261006-0014;A-022;B-049;2026-10-06;2026-10-20;;0;0;BORROWED;0
+TRX-20261110-0015;A-025;B-060;2026-11-10;2026-11-24;;0;0;BORROWED;0
+TRX-20261011-0016;A-027;B-070;2026-10-11;2026-10-25;;0;0;BORROWED;0
+TRX-20261016-0017;A-003;B-005;2026-10-16;2026-10-23;2026-10-21;0;0;RETURNED;0
+TRX-20261001-0018;A-004;B-006;2026-10-01;2026-10-08;2026-10-11;3000;3;RETURNED;0
+TRX-20260926-0019;A-008;B-007;2026-09-26;2026-10-03;2026-10-06;3000;3;RETURNED;0
+TRX-20260916-0020;A-010;B-008;2026-09-16;2026-09-23;2026-10-01;8000;8;RETURNED;0
+TRX-20261011-0021;A-011;B-009;2026-10-11;2026-10-18;2026-10-16;0;0;RETURNED;0
+TRX-20260906-0022;A-013;B-012;2026-09-06;2026-09-13;2026-09-16;3000;3;RETURNED;0
+TRX-20260921-0023;A-014;B-013;2026-09-21;2026-09-28;2026-09-26;0;0;RETURNED;0
+TRX-20260827-0024;A-016;B-014;2026-08-27;2026-09-03;2026-09-06;3000;3;RETURNED;0
+TRX-20260817-0025;A-017;B-015;2026-08-17;2026-08-24;2026-09-01;8000;8;RETURNED;0
+TRX-20261006-0026;A-018;B-017;2026-10-06;2026-10-13;2026-10-07;0;0;RETURNED;0
+TRX-20260916-0027;A-023;B-038;2026-09-16;2026-09-30;2026-10-06;12000;6;RETURNED;0
+TRX-20260906-0028;A-024;B-039;2026-09-06;2026-09-20;2026-09-21;2000;1;RETURNED;0
+TRX-20260807-0029;A-026;B-050;2026-08-07;2026-08-21;2026-08-27;12000;6;RETURNED;0
+TRX-20260926-0030;A-028;B-051;2026-09-26;2026-10-10;2026-10-16;12000;6;RETURNED;0
+TRX-20260718-0031;A-029;B-061;2026-07-18;2026-08-01;2026-07-28;0;0;RETURNED;0
+TRX-20261001-0032;A-030;B-062;2026-10-01;2026-10-15;2026-10-06;0;0;RETURNED;0
+TRX-20261115-0033;A-002;B-001;2026-11-15;2026-11-22;2026-11-20;0;0;RETURNED;0
+TRX-20261123-0001;A-003;B-050;2026-11-23;2026-11-30;2026-12-03;3000;3;RETURNED;0
+TRX-20261123-0002;A-021;B-051;2026-11-23;2026-12-07;2026-12-13;12000;6;RETURNED;0

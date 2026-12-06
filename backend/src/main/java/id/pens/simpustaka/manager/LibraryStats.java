@@ -8,5 +8,6 @@ public record LibraryStats(
         long totalMembers,
         long activeLoans,
         long totalLoans,
-        long totalFine) {
+        long totalFine,
+        long overdueLoans) {
 }

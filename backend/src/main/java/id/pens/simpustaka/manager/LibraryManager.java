@@ -109,23 +109,30 @@ public class LibraryManager {
                 .orElseThrow(() -> new NotFoundException("Buku dengan ID " + id + " tidak ditemukan"));
     }
 
-    public synchronized Book addBook(String id, String title, String author, String category, int stock) {
+    public synchronized Book addBook(String id, String title, String author, String category, int totalCopies) {
         String cleanId = requireText(id, "ID buku");
         if (books.stream().anyMatch(book -> book.getId().equalsIgnoreCase(cleanId))) {
             throw new ValidationException("ID buku " + cleanId + " sudah digunakan");
         }
-        Book book = new Book(cleanId, title, author, category, stock);
+        Book book = new Book(cleanId, title, author, category, totalCopies);
         books.add(book);
         persistSafely();
         return book;
     }
 
-    public synchronized Book updateBook(String id, String title, String author, String category, int stock) {
+    public synchronized Book updateBook(String id, String title, String author, String category, int totalCopies) {
         Book book = findBook(id);
-        book.setTitle(title);
-        book.setAuthor(author);
-        book.setCategory(category);
-        book.setStock(stock);
+        // Validasi seluruh field lebih dulu pada salinan, agar kegagalan di tengah
+        // tidak meninggalkan objek yang setengah berubah.
+        Book candidate = new Book(book.getId(), title, author, category, totalCopies);
+        if (totalCopies < book.getBorrowedCopies()) {
+            throw new ValidationException("Jumlah eksemplar (" + totalCopies
+                    + ") tidak boleh kurang dari yang sedang dipinjam (" + book.getBorrowedCopies() + ")");
+        }
+        book.setTitle(candidate.getTitle());
+        book.setAuthor(candidate.getAuthor());
+        book.setCategory(candidate.getCategory());
+        book.setTotalCopies(candidate.getTotalCopies());
         persistSafely();
         return book;
     }
@@ -138,6 +145,14 @@ public class LibraryManager {
         if (activeLoans > 0) {
             throw new ValidationException("Buku \"" + book.getTitle()
                     + "\" tidak dapat dihapus karena masih dipinjam pada " + activeLoans + " transaksi aktif");
+        }
+        // Riwayat transaksi merujuk buku ini; menghapusnya membuat berkas data tidak konsisten saat dimuat ulang.
+        long history = loans.stream()
+                .filter(loan -> loan.getBook().getId().equals(book.getId()))
+                .count();
+        if (history > 0) {
+            throw new ValidationException("Buku \"" + book.getTitle()
+                    + "\" tidak dapat dihapus karena tercatat pada " + history + " transaksi riwayat");
         }
         books.remove(book);
         persistSafely();
@@ -177,14 +192,24 @@ public class LibraryManager {
 
     public synchronized Member updateMember(String id, MemberType type, String name, String identityNumber) {
         Member member = findMember(id);
-        member.setName(name);
-        member.setIdentityNumber(identityNumber);
+        // Validasi dulu pada objek baru; objek lama baru diubah setelah semuanya lolos.
+        Member candidate = instantiateMember(type == null ? member.getType() : type,
+                member.getId(), name, identityNumber);
+        boolean identityTaken = members.stream()
+                .anyMatch(other -> other != member
+                        && other.getIdentityNumber().equalsIgnoreCase(candidate.getIdentityNumber()));
+        if (identityTaken) {
+            throw new ValidationException("Nomor identitas " + identityNumber + " sudah terdaftar");
+        }
+        boolean typeChanged = type != null && type != member.getType();
+        if (typeChanged && member.getActiveLoanCount() > 0) {
+            throw new ValidationException("Kategori anggota tidak dapat diubah karena masih memiliki "
+                    + member.getActiveLoanCount() + " peminjaman aktif");
+        }
+        member.setName(candidate.getName());
+        member.setIdentityNumber(candidate.getIdentityNumber());
 
-        if (type != null && type != member.getType()) {
-            if (member.getActiveLoanCount() > 0) {
-                throw new ValidationException("Kategori anggota tidak dapat diubah karena masih memiliki "
-                        + member.getActiveLoanCount() + " peminjaman aktif");
-            }
+        if (typeChanged) {
             Member replacement = instantiateMember(type, member.getId(), member.getName(), member.getIdentityNumber());
             members.set(members.indexOf(member), replacement);
             persistSafely();
@@ -200,6 +225,13 @@ public class LibraryManager {
             throw new ValidationException("Anggota " + member.getName()
                     + " tidak dapat dihapus karena masih memiliki " + member.getActiveLoanCount()
                     + " peminjaman aktif");
+        }
+        long history = loans.stream()
+                .filter(loan -> loan.getMember().getId().equals(member.getId()))
+                .count();
+        if (history > 0) {
+            throw new ValidationException("Anggota " + member.getName()
+                    + " tidak dapat dihapus karena tercatat pada " + history + " transaksi riwayat");
         }
         members.remove(member);
         persistSafely();
@@ -265,6 +297,23 @@ public class LibraryManager {
         return loans.stream().filter(loan -> !loan.isReturned()).toList();
     }
 
+    /** Transaksi aktif yang melewati jatuh tempo pada tanggal acuan (null = hari ini), terlama di atas. */
+    public synchronized List<Loan> getOverdueLoans(LocalDate referenceDate) {
+        LocalDate today = referenceDate == null ? LocalDate.now() : referenceDate;
+        return loans.stream()
+                .filter(loan -> loan.isOverdue(today))
+                .sorted(Comparator.comparing(Loan::getDueDate).thenComparing(Loan::getId))
+                .toList();
+    }
+
+    /** Memperpanjang peminjaman aktif yang belum terlambat. */
+    public synchronized Loan renewLoan(String loanId, LocalDate today) {
+        Loan loan = findLoan(loanId);
+        loan.renew(today == null ? LocalDate.now() : today);
+        persistSafely();
+        return loan;
+    }
+
     /** Riwayat transaksi, terbaru di atas (FR-08). */
     public synchronized List<Loan> getLoanHistory() {
         List<Loan> history = new ArrayList<>(loans);
@@ -304,7 +353,7 @@ public class LibraryManager {
         }
 
         Loan loan = new Loan(nextLoanId(effectiveDate), member, book, effectiveDate);
-        book.decreaseStock();
+        book.borrowCopy();
         member.addActiveLoan(loan.getId());
         loans.add(loan);
         persistSafely();
@@ -327,7 +376,7 @@ public class LibraryManager {
         }
         LocalDate effectiveDate = returnDate == null ? LocalDate.now() : returnDate;
         loan.processReturn(effectiveDate);
-        loan.getBook().increaseStock();
+        loan.getBook().returnCopy();
         loan.getMember().removeActiveLoan(loan.getId());
         persistSafely();
         return loan;
@@ -382,11 +431,13 @@ public class LibraryManager {
     /** Statistik ringkas untuk dasbor petugas. */
     public synchronized LibraryStats getStats() {
         long availableTitles = books.stream().filter(Book::isAvailable).count();
-        long totalStock = books.stream().mapToLong(Book::getStock).sum();
+        long totalStock = books.stream().mapToLong(Book::getAvailableCopies).sum();
         long activeLoans = loans.stream().filter(loan -> !loan.isReturned()).count();
         long totalFine = loans.stream().mapToLong(Loan::getFine).sum();
+        LocalDate today = LocalDate.now();
+        long overdueLoans = loans.stream().filter(loan -> loan.isOverdue(today)).count();
         return new LibraryStats(books.size(), availableTitles, totalStock, members.size(), activeLoans,
-                loans.size(), totalFine);
+                loans.size(), totalFine, overdueLoans);
     }
 
     /** Anggota berdasarkan ID opsional, dipakai untuk tampilan detail transaksi. */

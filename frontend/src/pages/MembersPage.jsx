@@ -2,12 +2,19 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import PageHeader from '../components/PageHeader.jsx'
 import Alert from '../components/Alert.jsx'
+import ConfirmDialog from '../components/ConfirmDialog.jsx'
+import Modal from '../components/Modal.jsx'
 import Select from '../components/Select.jsx'
 import SortHeader from '../components/SortHeader.jsx'
+import Pagination from '../components/Pagination.jsx'
+import EmptyState from '../components/EmptyState.jsx'
 import { SkeletonRows } from '../components/Skeleton.jsx'
+import { useToast } from '../components/Toast.jsx'
+import { IconEdit, IconPlus, IconRefresh, IconSearch, IconTrash } from '../components/Icons.jsx'
 import { memberApi } from '../lib/api.js'
-import { formatRupiah, MEMBER_TYPE_IDENTITY_LABEL, MEMBER_TYPE_LABEL } from '../lib/format.js'
+import { formatRupiah, MEMBER_TYPE_IDENTITY_LABEL } from '../lib/format.js'
 import { useSortable } from '../lib/sort.js'
+import { usePagination } from '../lib/hooks.js'
 
 const EMPTY_FORM = { id: '', type: 'STUDENT', name: '', identityNumber: '' }
 
@@ -28,14 +35,22 @@ const TYPE_OPTIONS = [
 ]
 
 export default function MembersPage() {
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const toast = useToast()
+
   const [members, setMembers] = useState([])
   const [rules, setRules] = useState([])
   const [keyword, setKeyword] = useState('')
   const [form, setForm] = useState(EMPTY_FORM)
   const [editing, setEditing] = useState(null)
-  const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+  const [modalOpen, setModalOpen] = useState(false)
+  const [formError, setFormError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  const [deleteTarget, setDeleteTarget] = useState(null)
+  const [deleting, setDeleting] = useState(false)
+
+  const [loadError, setLoadError] = useState('')
   const [loading, setLoading] = useState(false)
 
   const loadMembers = useCallback(async (search = '') => {
@@ -43,9 +58,9 @@ export default function MembersPage() {
     try {
       const data = await memberApi.list(search)
       setMembers(data)
-      setError('')
+      setLoadError('')
     } catch (e) {
-      setError(e.message)
+      setLoadError(e.message)
     } finally {
       setLoading(false)
     }
@@ -58,44 +73,24 @@ export default function MembersPage() {
   }, [searchParams, loadMembers])
 
   useEffect(() => {
-    memberApi.rules().then(setRules).catch((e) => setError(e.message))
+    memberApi.rules().then(setRules).catch((e) => setLoadError(e.message))
   }, [])
 
   const { sorted, sort, toggle } = useSortable(members, COLUMNS, 'id', 'asc')
+  const pager = usePagination(sorted, 12, keyword)
 
-  const resetForm = () => {
+  const closeModal = () => {
+    setModalOpen(false)
     setForm(EMPTY_FORM)
     setEditing(null)
+    setFormError('')
   }
 
-  const handleChange = (event) => {
-    const { name, value } = event.target
-    setForm((current) => ({ ...current, [name]: value }))
-  }
-
-  const handleSubmit = async (event) => {
-    event.preventDefault()
-    setError('')
-    setNotice('')
-    const payload = {
-      id: form.id.trim(),
-      type: form.type,
-      name: form.name.trim(),
-      identityNumber: form.identityNumber.trim(),
-    }
-    try {
-      if (editing) {
-        await memberApi.update(editing, payload)
-        setNotice(`Data anggota "${payload.name}" berhasil diperbarui.`)
-      } else {
-        await memberApi.create(payload)
-        setNotice(`Anggota "${payload.name}" berhasil ditambahkan.`)
-      }
-      resetForm()
-      await loadMembers(keyword)
-    } catch (e) {
-      setError(e.message)
-    }
+  const openCreate = () => {
+    setEditing(null)
+    setForm(EMPTY_FORM)
+    setFormError('')
+    setModalOpen(true)
   }
 
   const handleEdit = (member) => {
@@ -106,28 +101,80 @@ export default function MembersPage() {
       name: member.name,
       identityNumber: member.identityNumber,
     })
-    setError('')
-    setNotice('')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    setFormError('')
+    setModalOpen(true)
   }
 
-  const handleDelete = async (member) => {
-    if (!window.confirm(`Hapus anggota "${member.name}" (${member.id})?`)) return
-    setError('')
-    setNotice('')
+  const handleChange = (event) => {
+    const { name, value } = event.target
+    setForm((current) => ({ ...current, [name]: value }))
+  }
+
+  const handleSubmit = async (event) => {
+    event.preventDefault()
+    setFormError('')
+    const payload = {
+      id: form.id.trim(),
+      type: form.type,
+      name: form.name.trim(),
+      identityNumber: form.identityNumber.trim(),
+    }
+
+    setSubmitting(true)
     try {
-      await memberApi.remove(member.id)
-      setNotice(`Anggota "${member.name}" berhasil dihapus.`)
-      if (editing === member.id) resetForm()
+      if (editing) {
+        await memberApi.update(editing, payload)
+        toast.success(`Data anggota "${payload.name}" berhasil diperbarui.`, 'Anggota Diperbarui')
+        closeModal()
+        await loadMembers(keyword)
+      } else {
+        await memberApi.create(payload)
+        toast.success(`Anggota "${payload.name}" berhasil ditambahkan.`, 'Anggota Ditambahkan')
+        closeModal()
+        setKeyword('')
+        if (searchParams.has('q')) {
+          setSearchParams({}, { replace: true })
+        } else {
+          await loadMembers('')
+        }
+      }
+    } catch (e) {
+      setFormError(e.message)
+      toast.error(e.message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return
+    setDeleting(true)
+    try {
+      await memberApi.remove(deleteTarget.id)
+      toast.success(`Anggota "${deleteTarget.name}" (${deleteTarget.id}) telah dihapus.`, 'Anggota Dihapus')
+      if (editing === deleteTarget.id) closeModal()
+      setDeleteTarget(null)
       await loadMembers(keyword)
     } catch (e) {
-      setError(e.message)
+      setDeleteTarget(null)
+      toast.error(e.message, 'Tidak Dapat Menghapus')
+    } finally {
+      setDeleting(false)
     }
   }
 
   const handleSearch = (event) => {
     event.preventDefault()
     loadMembers(keyword.trim())
+  }
+
+  const handleReset = () => {
+    setKeyword('')
+    if (searchParams.has('q')) {
+      setSearchParams({}, { replace: true })
+    } else {
+      loadMembers('')
+    }
   }
 
   const summary = useMemo(() => ({
@@ -141,10 +188,15 @@ export default function MembersPage() {
       <PageHeader
         title="Pengelolaan Data Anggota"
         description="Menambahkan, menampilkan, mengubah, dan menghapus data anggota dengan kategori Mahasiswa atau Dosen."
+        actions={(
+          <button type="button" className="btn btn--primary" onClick={openCreate}>
+            <IconPlus size={15} />
+            Tambah Anggota
+          </button>
+        )}
       />
 
-      <Alert type="error">{error}</Alert>
-      <Alert type="success">{notice}</Alert>
+      <Alert type="error">{loadError}</Alert>
 
       <section className="rules">
         {rules.map((rule) => (
@@ -163,77 +215,6 @@ export default function MembersPage() {
       </section>
 
       <section className="card">
-        <div className="card__header">
-          <h2 className="card__title">{editing ? `Ubah Anggota: ${editing}` : 'Tambah Anggota Baru'}</h2>
-          {editing ? (
-            <button type="button" className="btn btn--ghost btn--sm" onClick={resetForm}>
-              Batal Ubah
-            </button>
-          ) : null}
-        </div>
-        <div className="card__body">
-          <form onSubmit={handleSubmit}>
-            <div className="form-grid">
-              <div className="field">
-                <label htmlFor="member-id">ID Anggota</label>
-                <input
-                  id="member-id"
-                  name="id"
-                  value={form.id}
-                  onChange={handleChange}
-                  placeholder="A-001"
-                  disabled={Boolean(editing)}
-                  required
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="member-type">Kategori Anggota</label>
-                <Select
-                  id="member-type"
-                  value={form.type}
-                  onChange={(value) => setForm((current) => ({ ...current, type: value }))}
-                  options={TYPE_OPTIONS}
-                  ariaLabel="Kategori anggota"
-                />
-                <span className="field__hint">
-                  Kategori menentukan kuota, durasi pinjam, dan tarif denda anggota.
-                </span>
-              </div>
-              <div className="field">
-                <label htmlFor="member-name">Nama Lengkap</label>
-                <input
-                  id="member-name"
-                  name="name"
-                  value={form.name}
-                  onChange={handleChange}
-                  placeholder="Putri Norma Yunita"
-                  required
-                />
-              </div>
-              <div className="field">
-                <label htmlFor="member-identity">
-                  {MEMBER_TYPE_IDENTITY_LABEL[form.type]} (Nomor Identitas)
-                </label>
-                <input
-                  id="member-identity"
-                  name="identityNumber"
-                  value={form.identityNumber}
-                  onChange={handleChange}
-                  placeholder={form.type === 'STUDENT' ? '3125521010' : '198701012020121001'}
-                  required
-                />
-              </div>
-            </div>
-            <div className="form-actions">
-              <button type="submit" className="btn btn--primary">
-                {editing ? 'Simpan Perubahan' : 'Tambah Anggota'}
-              </button>
-            </div>
-          </form>
-        </div>
-      </section>
-
-      <section className="card">
         <div className="card__header card__header--stack">
           <div className="card__heading">
             <h2 className="card__title">Daftar Anggota Perpustakaan</h2>
@@ -248,13 +229,22 @@ export default function MembersPage() {
               placeholder="Cari ID, nama, atau NIM/NIP…"
               aria-label="Pencarian anggota"
             />
-            <button type="submit" className="btn btn--ghost btn--sm">Cari</button>
+            <button
+              type="submit"
+              className="btn btn--ghost btn--icon btn--sm"
+              aria-label="Cari anggota"
+              title="Cari"
+            >
+              <IconSearch size={15} />
+            </button>
             <button
               type="button"
-              className="btn btn--ghost btn--sm"
-              onClick={() => { setKeyword(''); loadMembers('') }}
+              className="btn btn--ghost btn--icon btn--sm"
+              onClick={handleReset}
+              aria-label="Reset pencarian"
+              title="Reset"
             >
-              Reset
+              <IconRefresh size={15} />
             </button>
           </form>
         </div>
@@ -274,7 +264,7 @@ export default function MembersPage() {
               </tr>
             </thead>
             <tbody>
-              {sorted.map((member) => (
+              {pager.pageItems.map((member) => (
                 <tr key={member.id}>
                   <td className="mono">{member.id}</td>
                   <td>{member.name}</td>
@@ -286,20 +276,122 @@ export default function MembersPage() {
                   <td>{formatRupiah(member.fineRatePerDay)}</td>
                   <td>
                     <div className="cell-actions">
-                      <button type="button" className="btn btn--ghost btn--sm" onClick={() => handleEdit(member)}>Ubah</button>
-                      <button type="button" className="btn btn--danger btn--sm" onClick={() => handleDelete(member)}>Hapus</button>
+                      <button
+                        type="button"
+                        className="btn btn--ghost btn--icon btn--sm"
+                        onClick={() => handleEdit(member)}
+                        aria-label={`Ubah anggota ${member.name}`}
+                        title="Ubah"
+                      >
+                        <IconEdit size={15} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn--danger btn--icon btn--sm"
+                        onClick={() => setDeleteTarget(member)}
+                        aria-label={`Hapus anggota ${member.name}`}
+                        title="Hapus"
+                      >
+                        <IconTrash size={15} />
+                      </button>
                     </div>
                   </td>
                 </tr>
               ))}
               {loading && members.length === 0 ? <SkeletonRows columns={9} rows={4} /> : null}
               {members.length === 0 && !loading ? (
-                <tr><td colSpan="9" className="empty">Belum ada data anggota yang cocok.</td></tr>
+                <tr><td colSpan="9"><EmptyState title="Belum ada anggota yang cocok" hint="Ubah kata kunci pencarian atau tambahkan anggota baru." /></td></tr>
               ) : null}
             </tbody>
           </table>
         </div>
+        <Pagination pager={pager} />
       </section>
+
+      <Modal
+        open={modalOpen}
+        onClose={closeModal}
+        title={editing ? `Ubah Anggota: ${editing}` : 'Tambah Anggota Baru'}
+        subtitle={editing
+          ? 'Perbarui data identitas atau kategori keanggotaan.'
+          : 'Daftarkan anggota baru perpustakaan sebagai Mahasiswa atau Dosen.'}
+        closeDisabled={submitting}
+      >
+        <Alert type="error">{formError}</Alert>
+        <form onSubmit={handleSubmit}>
+          <div className="form-grid form-grid--modal">
+            <div className="field">
+              <label htmlFor="member-id">ID Anggota</label>
+              <input
+                id="member-id"
+                name="id"
+                value={form.id}
+                onChange={handleChange}
+                placeholder="A-032"
+                disabled={Boolean(editing)}
+                required
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="member-type">Kategori Anggota</label>
+              <Select
+                id="member-type"
+                value={form.type}
+                onChange={(value) => setForm((current) => ({ ...current, type: value }))}
+                options={TYPE_OPTIONS}
+                ariaLabel="Kategori anggota"
+              />
+              <span className="field__hint">
+                Kategori menentukan kuota, durasi pinjam, dan tarif denda anggota.
+              </span>
+            </div>
+            <div className="field">
+              <label htmlFor="member-name">Nama Lengkap</label>
+              <input
+                id="member-name"
+                name="name"
+                value={form.name}
+                onChange={handleChange}
+                placeholder="Putri Norma Yunita"
+                required
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="member-identity">
+                {MEMBER_TYPE_IDENTITY_LABEL[form.type]} (Nomor Identitas)
+              </label>
+              <input
+                id="member-identity"
+                name="identityNumber"
+                value={form.identityNumber}
+                onChange={handleChange}
+                placeholder={form.type === 'STUDENT' ? '3125521010' : '198701012020121001'}
+                required
+              />
+            </div>
+          </div>
+          <div className="modal__actions">
+            <button type="button" className="btn btn--ghost" onClick={closeModal} disabled={submitting}>
+              Batal
+            </button>
+            <button type="submit" className="btn btn--primary" disabled={submitting}>
+              {submitting ? 'Menyimpan…' : (editing ? 'Simpan Perubahan' : 'Tambah Anggota')}
+            </button>
+          </div>
+        </form>
+      </Modal>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Hapus Data Anggota?"
+        message={deleteTarget
+          ? `Anda akan menghapus anggota "${deleteTarget.name}" (${deleteTarget.id}) dari sistem.`
+          : ''}
+        confirmLabel="Ya, Hapus Anggota"
+        busy={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </>
   )
 }

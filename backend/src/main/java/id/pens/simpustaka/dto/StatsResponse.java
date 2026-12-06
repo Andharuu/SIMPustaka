@@ -10,10 +10,12 @@ public record StatsResponse(
         long totalMembers,
         long activeLoans,
         long totalLoans,
-        long totalFine) {
+        long totalFine,
+        long overdueLoans) {
 
     public static StatsResponse from(LibraryStats stats) {
         return new StatsResponse(stats.totalBooks(), stats.availableBooks(), stats.totalStock(),
-                stats.totalMembers(), stats.activeLoans(), stats.totalLoans(), stats.totalFine());
+                stats.totalMembers(), stats.activeLoans(), stats.totalLoans(), stats.totalFine(),
+                stats.overdueLoans());
     }
 }

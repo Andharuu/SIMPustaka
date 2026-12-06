@@ -87,6 +87,8 @@ export const memberApi = {
 
 export const loanApi = {
   list: (activeOnly) => request(`/loans${query({ active: activeOnly ? 'true' : undefined })}`),
+  overdue: () => request('/loans?overdue=true'),
+  renew: (id) => request(`/loans/${encodeURIComponent(id)}/renew`, { method: 'POST' }),
   borrow: (payload) => request('/loans', { method: 'POST', body: JSON.stringify(payload) }),
   giveBack: (id, returnDate) => request(`/loans/${encodeURIComponent(id)}/return`, {
     method: 'POST',

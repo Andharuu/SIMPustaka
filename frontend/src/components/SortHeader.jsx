@@ -9,7 +9,7 @@ export default function SortHeader({ label, sortKey, sort, onToggle, align = 'le
     <th aria-sort={ariaSort} style={align === 'right' ? { textAlign: 'right' } : undefined}>
       <button
         type="button"
-        className={`th-sort${active ? ' th-sort--active' : ''}`}
+        className={`th-sort${active ? ' th-sort--active' : ''}${align === 'right' ? ' th-sort--right' : ''}`}
         onClick={() => onToggle(sortKey)}
         title={`Urutkan berdasarkan ${label.toLowerCase()}`}
       >

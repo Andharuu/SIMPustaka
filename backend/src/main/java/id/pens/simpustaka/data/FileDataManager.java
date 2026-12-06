@@ -7,6 +7,7 @@ import id.pens.simpustaka.domain.Member;
 import id.pens.simpustaka.domain.MemberType;
 import id.pens.simpustaka.domain.Student;
 import id.pens.simpustaka.exception.DataAccessException;
+import id.pens.simpustaka.exception.ValidationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -19,9 +20,12 @@ import java.nio.file.StandardCopyOption;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Implementasi {@link DataManager} menggunakan File Handling (FR-09, FR-10, FR-11).
@@ -68,7 +72,8 @@ public class FileDataManager implements DataManager {
                     escape(book.getTitle()),
                     escape(book.getAuthor()),
                     escape(book.getCategory()),
-                    String.valueOf(book.getStock()))).append('\n');
+                    String.valueOf(book.getAvailableCopies()),
+                    String.valueOf(book.getTotalCopies()))).append('\n');
         }
 
         out.append(HEADER_MEMBER).append('\n');
@@ -91,7 +96,8 @@ public class FileDataManager implements DataManager {
                     loan.getReturnDate() == null ? "" : loan.getReturnDate().toString(),
                     String.valueOf(loan.getFine()),
                     String.valueOf(loan.getLateDays()),
-                    loan.getStatus())).append('\n');
+                    loan.getStatus(),
+                    String.valueOf(loan.getRenewalCount()))).append('\n');
         }
 
         Path target = getDataFile();
@@ -124,6 +130,8 @@ public class FileDataManager implements DataManager {
         List<Book> books = new ArrayList<>();
         Map<String, Member> membersById = new LinkedHashMap<>();
         List<String[]> loanRows = new ArrayList<>();
+        // Buku dari berkas format lama (5 kolom, tanpa total eksemplar).
+        Set<String> legacyBookIds = new HashSet<>();
 
         String section = "";
         int lineNumber = 0;
@@ -149,9 +157,21 @@ public class FileDataManager implements DataManager {
                 String[] parts = line.split(SEP, -1);
                 switch (section) {
                     case HEADER_BOOK -> {
-                        requireFieldCount(parts, 5, "buku", lineNumber);
-                        books.add(new Book(unescape(parts[0]), unescape(parts[1]), unescape(parts[2]),
-                                unescape(parts[3]), Integer.parseInt(parts[4].trim())));
+                        // Format baru 6 kolom: ...;tersedia;total. Format lama 5 kolom: ...;tersedia.
+                        if (parts.length != 5 && parts.length != 6) {
+                            throw new DataAccessException("Berkas data tidak valid pada baris " + lineNumber
+                                    + ": jumlah kolom data buku harus 5 atau 6, ditemukan " + parts.length);
+                        }
+                        int available = Integer.parseInt(parts[4].trim());
+                        String bookId = unescape(parts[0]);
+                        if (parts.length == 6) {
+                            books.add(new Book(bookId, unescape(parts[1]), unescape(parts[2]),
+                                    unescape(parts[3]), Integer.parseInt(parts[5].trim()), available));
+                        } else {
+                            books.add(new Book(bookId, unescape(parts[1]), unescape(parts[2]),
+                                    unescape(parts[3]), available));
+                            legacyBookIds.add(bookId);
+                        }
                     }
                     case HEADER_MEMBER -> {
                         requireFieldCount(parts, 4, "anggota", lineNumber);
@@ -160,7 +180,11 @@ public class FileDataManager implements DataManager {
                         membersById.put(member.getId(), member);
                     }
                     case HEADER_LOAN -> {
-                        requireFieldCount(parts, 9, "transaksi", lineNumber);
+                        // Format baru 10 kolom (+perpanjangan); format lama 9 kolom dianggap 0 perpanjangan.
+                        if (parts.length != 9 && parts.length != 10) {
+                            throw new DataAccessException("Berkas data tidak valid pada baris " + lineNumber
+                                    + ": jumlah kolom data transaksi harus 9 atau 10, ditemukan " + parts.length);
+                        }
                         loanRows.add(parts);
                     }
                     default -> throw new DataAccessException(
@@ -170,6 +194,9 @@ public class FileDataManager implements DataManager {
         } catch (DateTimeParseException | NumberFormatException e) {
             throw new DataAccessException("Berkas data tidak valid pada baris " + lineNumber
                     + ": format angka/tanggal salah (" + e.getMessage() + ")", e);
+        } catch (ValidationException e) {
+            throw new DataAccessException("Berkas data tidak valid pada baris " + lineNumber
+                    + ": " + e.getMessage(), e);
         }
 
         Map<String, Book> booksById = new LinkedHashMap<>();
@@ -193,7 +220,8 @@ public class FileDataManager implements DataManager {
             int lateDays = Integer.parseInt(parts[7].trim());
             String status = parts[8].trim();
 
-            Loan loan = new Loan(loanId, member, book, loanDate, returnDate, fine, lateDays, status);
+            int renewals = parts.length == 10 ? Integer.parseInt(parts[9].trim()) : 0;
+            Loan loan = new Loan(loanId, member, book, loanDate, returnDate, fine, lateDays, status, renewals);
             if (!dueDate.equals(loan.getDueDate())) {
                 throw new DataAccessException("Berkas data tidak konsisten: jatuh tempo transaksi "
                         + loanId + " (" + dueDate + ") berbeda dengan perhitungan kategori anggota ("
@@ -202,6 +230,23 @@ public class FileDataManager implements DataManager {
             loans.add(loan);
             if (!loan.isReturned()) {
                 member.addActiveLoan(loan.getId());
+            }
+        }
+
+        Map<String, Integer> activeByBook = new HashMap<>();
+        for (Loan loan : loans) {
+            if (!loan.isReturned()) {
+                activeByBook.merge(loan.getBook().getId(), 1, Integer::sum);
+            }
+        }
+        for (Book book : books) {
+            int active = activeByBook.getOrDefault(book.getId(), 0);
+            if (legacyBookIds.contains(book.getId())) {
+                book.restoreTotalFromBorrowed(active);
+            } else if (book.getBorrowedCopies() != active) {
+                throw new DataAccessException("Berkas data tidak konsisten: buku " + book.getId()
+                        + " tercatat dipinjam " + book.getBorrowedCopies() + " eksemplar, tetapi ada "
+                        + active + " transaksi aktif");
             }
         }
 

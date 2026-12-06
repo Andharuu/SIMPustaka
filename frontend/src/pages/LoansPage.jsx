@@ -1,18 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import PageHeader from '../components/PageHeader.jsx'
 import Alert from '../components/Alert.jsx'
-import StatusBadge from '../components/StatusBadge.jsx'
+import DueBadge from '../components/DueBadge.jsx'
+import EmptyState from '../components/EmptyState.jsx'
+import Modal from '../components/Modal.jsx'
+import Pagination from '../components/Pagination.jsx'
 import Select from '../components/Select.jsx'
+import { SkeletonRows } from '../components/Skeleton.jsx'
+import { useToast } from '../components/Toast.jsx'
+import { IconArrowOut, IconPlus } from '../components/Icons.jsx'
 import { bookApi, loanApi, memberApi } from '../lib/api.js'
 import { formatDate, formatRupiah, todayISO } from '../lib/format.js'
+import { usePagination } from '../lib/hooks.js'
+
+const EMPTY_FORM = () => ({ memberId: '', bookId: '', loanDate: todayISO() })
 
 export default function LoansPage() {
+  const toast = useToast()
   const [members, setMembers] = useState([])
   const [books, setBooks] = useState([])
   const [activeLoans, setActiveLoans] = useState([])
-  const [form, setForm] = useState({ memberId: '', bookId: '', loanDate: todayISO() })
+  const [loading, setLoading] = useState(true)
+  const [form, setForm] = useState(EMPTY_FORM)
   const [error, setError] = useState('')
-  const [notice, setNotice] = useState('')
+  const [formError, setFormError] = useState('')
+  const [modalOpen, setModalOpen] = useState(false)
   const [submitting, setSubmitting] = useState(false)
 
   const loadAll = useCallback(async () => {
@@ -28,12 +40,16 @@ export default function LoansPage() {
       setError('')
     } catch (e) {
       setError(e.message)
+    } finally {
+      setLoading(false)
     }
   }, [])
 
   useEffect(() => {
     loadAll()
   }, [loadAll])
+
+  const pager = usePagination(activeLoans, 12)
 
   const selectedMember = useMemo(
     () => members.find((member) => member.id === form.memberId),
@@ -53,7 +69,7 @@ export default function LoansPage() {
       value: book.id,
       label: book.title,
       hint: book.author,
-      meta: `stok ${book.stock}`,
+      meta: `tersedia ${book.availableCopies}/${book.totalCopies}`,
     })), [books])
 
   const predictedDueDate = useMemo(() => {
@@ -68,15 +84,29 @@ export default function LoansPage() {
     return `${year}-${month}-${day}`
   }, [selectedMember, form.loanDate])
 
+  const openModal = () => {
+    setForm(EMPTY_FORM())
+    setFormError('')
+    setModalOpen(true)
+  }
+
+  const closeModal = () => {
+    if (submitting) return
+    setModalOpen(false)
+    setFormError('')
+  }
+
   const handleChange = (event) => {
     const { name, value } = event.target
     setForm((current) => ({ ...current, [name]: value }))
   }
 
+  const canSubmit = Boolean(form.memberId && form.bookId && form.loanDate) && !submitting
+
   const handleSubmit = async (event) => {
     event.preventDefault()
-    setError('')
-    setNotice('')
+    if (!canSubmit) return
+    setFormError('')
     setSubmitting(true)
     try {
       const loan = await loanApi.borrow({
@@ -84,14 +114,15 @@ export default function LoansPage() {
         bookId: form.bookId,
         loanDate: form.loanDate || null,
       })
-      setNotice(
-        `Peminjaman ${loan.id} berhasil dicatat. Jatuh tempo ${formatDate(loan.dueDate)} `
-        + `(${loan.loanPeriodDays} hari untuk kategori ${loan.memberCategory}).`,
+      toast.success(
+        `Peminjaman ${loan.id} dicatat. Jatuh tempo ${formatDate(loan.dueDate)} (${loan.loanPeriodDays} hari · ${loan.memberCategory}).`,
+        'Peminjaman Berhasil',
       )
-      setForm({ memberId: '', bookId: '', loanDate: todayISO() })
+      setModalOpen(false)
       await loadAll()
     } catch (e) {
-      setError(e.message)
+      setFormError(e.message)
+      toast.error(e.message, 'Peminjaman Gagal')
     } finally {
       setSubmitting(false)
     }
@@ -102,93 +133,22 @@ export default function LoansPage() {
       <PageHeader
         title="Transaksi Peminjaman"
         description="Mencatat peminjaman buku dengan validasi identitas anggota, ketersediaan stok, dan batas kuota berdasarkan kategori anggota."
+        actions={(
+          <button type="button" className="btn btn--primary" onClick={openModal}>
+            <IconPlus size={16} />
+            Tambah Peminjaman
+          </button>
+        )}
       />
 
       <Alert type="error">{error}</Alert>
-      <Alert type="success">{notice}</Alert>
 
       <section className="card">
         <div className="card__header">
-          <h2 className="card__title">Formulir Peminjaman Buku</h2>
-        </div>
-        <div className="card__body">
-          <form onSubmit={handleSubmit}>
-            <div className="form-grid">
-              <div className="field">
-                <label htmlFor="loan-member">Anggota Peminjam</label>
-                <Select
-                  id="loan-member"
-                  value={form.memberId}
-                  onChange={(value) => setForm((current) => ({ ...current, memberId: value }))}
-                  options={memberOptions}
-                  placeholder="Pilih anggota…"
-                  searchable
-                  searchPlaceholder="Cari nama atau ID anggota…"
-                  ariaLabel="Anggota peminjam"
-                  emptyText="Anggota tidak ditemukan"
-                />
-                {selectedMember ? (
-                  <span className="field__hint">
-                    Sisa kuota: {selectedMember.remainingQuota} buku · Durasi pinjam{' '}
-                    {selectedMember.loanPeriodDays} hari · Denda {formatRupiah(selectedMember.fineRatePerDay)}/hari
-                  </span>
-                ) : null}
-              </div>
-
-              <div className="field">
-                <label htmlFor="loan-book">Buku yang Dipinjam</label>
-                <Select
-                  id="loan-book"
-                  value={form.bookId}
-                  onChange={(value) => setForm((current) => ({ ...current, bookId: value }))}
-                  options={bookOptions}
-                  placeholder="Pilih buku…"
-                  searchable
-                  searchPlaceholder="Cari judul, penulis, atau ID buku…"
-                  ariaLabel="Buku yang dipinjam"
-                  emptyText="Tidak ada buku tersedia"
-                />
-                <span className="field__hint">
-                  Hanya buku dengan stok tersedia yang dapat dipinjam ({bookOptions.length} judul).
-                </span>
-              </div>
-
-              <div className="field">
-                <label htmlFor="loan-date">Tanggal Peminjaman</label>
-                <input
-                  id="loan-date"
-                  name="loanDate"
-                  type="date"
-                  value={form.loanDate}
-                  onChange={handleChange}
-                  required
-                />
-              </div>
-
-              <div className="field">
-                <label htmlFor="loan-due">Jatuh Tempo (otomatis)</label>
-                <input
-                  id="loan-due"
-                  value={predictedDueDate ? formatDate(predictedDueDate) : '—'}
-                  readOnly
-                  disabled
-                />
-                <span className="field__hint">Ditentukan sistem dari kategori anggota.</span>
-              </div>
-            </div>
-            <div className="form-actions">
-              <button type="submit" className="btn btn--primary" disabled={submitting}>
-                {submitting ? 'Memproses…' : 'Catat Peminjaman'}
-              </button>
-            </div>
-          </form>
-        </div>
-      </section>
-
-      <section className="card">
-        <div className="card__header">
-          <h2 className="card__title">Peminjaman Aktif</h2>
-          <span className="card__meta">{activeLoans.length} transaksi berjalan</span>
+          <div className="card__heading">
+            <h2 className="card__title">Peminjaman Aktif</h2>
+            <span className="card__meta">{activeLoans.length} transaksi berjalan</span>
+          </div>
         </div>
         <div className="table-wrap">
           <table className="data">
@@ -199,36 +159,131 @@ export default function LoansPage() {
                 <th>Buku</th>
                 <th>Tanggal Pinjam</th>
                 <th>Jatuh Tempo</th>
-                <th>Status</th>
               </tr>
             </thead>
             <tbody>
-              {activeLoans.map((loan) => {
-                const overdue = new Date(`${loan.dueDate}T00:00:00`) < new Date(`${todayISO()}T00:00:00`)
-                return (
-                  <tr key={loan.id}>
-                    <td className="mono">{loan.id}</td>
-                    <td>
-                      {loan.memberName}
-                      <div className="muted" style={{ fontSize: '11.5px' }}>{loan.memberCategory}</div>
-                    </td>
-                    <td>
-                      {loan.bookTitle}
-                      <div className="muted mono" style={{ fontSize: '11.5px' }}>{loan.bookId}</div>
-                    </td>
-                    <td>{formatDate(loan.loanDate)}</td>
-                    <td>{formatDate(loan.dueDate)}</td>
-                    <td><StatusBadge status={loan.status} late={overdue} /></td>
-                  </tr>
-                )
-              })}
-              {activeLoans.length === 0 ? (
-                <tr><td colSpan="6" className="empty">Tidak ada peminjaman aktif.</td></tr>
+              {loading ? <SkeletonRows columns={5} rows={5} /> : null}
+              {pager.pageItems.map((loan) => (
+                <tr key={loan.id}>
+                  <td className="mono">{loan.id}</td>
+                  <td>
+                    <div className="cell-primary">{loan.memberName}</div>
+                    <div className="cell-secondary">{loan.memberCategory} · {loan.memberId}</div>
+                  </td>
+                  <td>
+                    <div className="cell-primary">{loan.bookTitle}</div>
+                    <div className="cell-secondary mono-sub">{loan.bookId}</div>
+                  </td>
+                  <td className="nowrap">{formatDate(loan.loanDate)}</td>
+                  <td className="nowrap">
+                    <div>{formatDate(loan.dueDate)}</div>
+                    <div className="cell-badge"><DueBadge loan={loan} /></div>
+                  </td>
+                </tr>
+              ))}
+              {!loading && activeLoans.length === 0 ? (
+                <tr>
+                  <td colSpan="5">
+                    <EmptyState
+                      Icon={IconArrowOut}
+                      title="Belum ada peminjaman aktif"
+                      hint="Tekan “Tambah Peminjaman” untuk mencatat peminjaman baru."
+                    />
+                  </td>
+                </tr>
               ) : null}
             </tbody>
           </table>
         </div>
+        <Pagination pager={pager} />
       </section>
+
+      <Modal
+        open={modalOpen}
+        onClose={closeModal}
+        title="Tambah Peminjaman"
+        subtitle="Pilih anggota dan buku. Jatuh tempo ditentukan otomatis dari kategori anggota."
+        size="md"
+        closeDisabled={submitting}
+      >
+        <Alert type="error">{formError}</Alert>
+        <form onSubmit={handleSubmit}>
+          <div className="form-grid form-grid--modal form-grid--single">
+            <div className="field">
+              <label htmlFor="loan-member">Anggota Peminjam <span className="req" aria-hidden="true">*</span></label>
+              <Select
+                id="loan-member"
+                value={form.memberId}
+                onChange={(value) => setForm((current) => ({ ...current, memberId: value }))}
+                options={memberOptions}
+                placeholder="Pilih anggota…"
+                searchable
+                searchPlaceholder="Cari nama atau ID anggota…"
+                ariaLabel="Anggota peminjam"
+                emptyText="Anggota tidak ditemukan"
+              />
+              <span className="field__hint">
+                {selectedMember
+                  ? `Sisa kuota ${selectedMember.remainingQuota} buku · durasi ${selectedMember.loanPeriodDays} hari · denda ${formatRupiah(selectedMember.fineRatePerDay)}/hari`
+                  : 'Kuota, durasi, dan denda tampil setelah anggota dipilih.'}
+              </span>
+            </div>
+
+            <div className="field">
+              <label htmlFor="loan-book">Buku yang Dipinjam <span className="req" aria-hidden="true">*</span></label>
+              <Select
+                id="loan-book"
+                value={form.bookId}
+                onChange={(value) => setForm((current) => ({ ...current, bookId: value }))}
+                options={bookOptions}
+                placeholder="Pilih buku…"
+                searchable
+                searchPlaceholder="Cari judul, penulis, atau ID buku…"
+                ariaLabel="Buku yang dipinjam"
+                emptyText="Tidak ada buku tersedia"
+              />
+              <span className="field__hint">{bookOptions.length} judul tersedia untuk dipinjam.</span>
+            </div>
+
+            <div className="form-grid form-grid--pair">
+              <div className="field">
+                <label htmlFor="loan-date">Tanggal Peminjaman <span className="req" aria-hidden="true">*</span></label>
+                <input
+                  id="loan-date"
+                  name="loanDate"
+                  type="date"
+                  value={form.loanDate}
+                  onChange={handleChange}
+                  required
+                />
+              </div>
+              <div className="field">
+                <label htmlFor="loan-due">Jatuh Tempo</label>
+                <input
+                  id="loan-due"
+                  value={predictedDueDate ? formatDate(predictedDueDate) : '—'}
+                  readOnly
+                  disabled
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="modal__actions">
+            {!canSubmit && !submitting ? (
+              <span className="modal__hint" role="status">
+                {`Lengkapi: ${[!form.memberId && 'anggota', !form.bookId && 'buku', !form.loanDate && 'tanggal'].filter(Boolean).join(', ')}.`}
+              </span>
+            ) : null}
+            <button type="button" className="btn btn--ghost" onClick={closeModal} disabled={submitting}>
+              Batal
+            </button>
+            <button type="submit" className="btn btn--primary" disabled={!canSubmit}>
+              {submitting ? 'Memproses…' : 'Catat Peminjaman'}
+            </button>
+          </div>
+        </form>
+      </Modal>
     </>
   )
 }

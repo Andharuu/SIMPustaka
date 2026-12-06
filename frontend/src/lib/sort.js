@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 
+const textCollator = new Intl.Collator('id', { numeric: true, sensitivity: 'base' })
+
 /**
  * Mengurutkan data tabel/galeri berdasarkan kolom terpilih.
  *
@@ -22,13 +24,16 @@ export function useSortable(rows, columns, initialKey = null, initialDir = 'asc'
       const value = column.get(row)
       if (column.type === 'number') return Number(value ?? 0)
       if (column.type === 'date') return value ? new Date(`${value}T00:00:00`).getTime() : 0
-      return String(value ?? '').toLowerCase()
+      return String(value ?? '')
     }
 
     const factor = sort.dir === 'asc' ? 1 : -1
     return [...rows].sort((a, b) => {
       const va = read(a)
       const vb = read(b)
+      if (column.type === 'text') {
+        return textCollator.compare(va, vb) * factor
+      }
       if (va < vb) return -1 * factor
       if (va > vb) return 1 * factor
       return 0

@@ -1,0 +1,127 @@
+/* =====================================================================
+   SIMPustaka — token desain.
+   Netral kebiruan + satu aksen indigo-ungu (diambil dari logo). Komponen hanya boleh memakai token ini;
+   tema gelap cukup menimpa nilainya.
+   ===================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Permukaan */
+  --bg: #f8f8fb;
+  --surface: #ffffff;
+  --surface-2: #f2f2f8;
+  --surface-3: #e8e8f1;
+  --topbar-bg: rgba(248, 248, 251, 0.82);
+  --overlay: rgba(18, 18, 38, 0.5);
+  --shimmer: rgba(255, 255, 255, 0.7);
+
+  /* Teks */
+  --text: #16162a;
+  --text-2: #4f4f66;
+  --text-3: #6a6a82;
+
+  /* Garis */
+  --border: #e3e3ee;
+  --border-subtle: #ececf4;
+  --border-strong: #cfcfdf;
+
+  /* Aksen tunggal */
+  --accent: #4048a0;
+  --accent-hover: #333a8a;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(64, 72, 160, 0.09);
+  --accent-text: #3b43a0;
+  --accent-ring: rgba(64, 72, 160, 0.28);
+
+  /* Status */
+  --success: #166534;
+  --success-soft: rgba(22, 101, 52, 0.09);
+  --danger: #b42318;
+  --danger-soft: rgba(180, 35, 24, 0.08);
+  --danger-solid: #b42318;
+  --danger-solid-fg: #ffffff;
+  --warning: #92400e;
+  --warning-soft: rgba(217, 119, 6, 0.12);
+  --info: #1d4f91;
+  --info-soft: rgba(29, 79, 145, 0.09);
+
+  /* Grafik */
+  --chart-1: #4048a0;
+  --chart-2: #e08a1e;
+
+  /* Bentuk */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-xl: 16px;
+  --r-pill: 9999px;
+
+  /* Elevasi */
+  --shadow-1: 0 1px 2px rgba(22, 22, 42, 0.05);
+  --shadow-2: 0 1px 2px rgba(22, 22, 42, 0.05), 0 6px 16px rgba(22, 22, 42, 0.06);
+  --shadow-3: 0 2px 4px rgba(22, 22, 42, 0.05), 0 18px 40px rgba(22, 22, 42, 0.16);
+
+  /* Gerak */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --t-fast: 120ms;
+  --t-base: 200ms;
+  --t-slow: 360ms;
+
+  /* Tipografi */
+  --font: 'Geist Variable', 'Geist', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, Consolas, monospace;
+
+  /* Tata letak */
+  --sidebar-w: 252px;
+  --sidebar-w-collapsed: 72px;
+  --topbar-h: 60px;
+  --content-max: 1200px;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg: #0c0c12;
+  --surface: #1a1a25;
+  --surface-2: #232331;
+  --surface-3: #2f2f40;
+  --topbar-bg: rgba(12, 12, 18, 0.82);
+  --overlay: rgba(0, 0, 0, 0.64);
+  --shimmer: rgba(255, 255, 255, 0.06);
+
+  --text: #f2f2f8;
+  --text-2: #c3c3d4;
+  --text-3: #adadc2;
+
+  --border: #3d3d57;
+  --border-subtle: #2e2e42;
+  --border-strong: #53536f;
+
+  --accent: #8f98ee;
+  --accent-hover: #a9b0f5;
+  --accent-fg: #0d1033;
+  --accent-soft: rgba(143, 152, 238, 0.14);
+  --accent-text: #aab1f6;
+  --accent-ring: rgba(143, 152, 238, 0.36);
+
+  --success: #4ade80;
+  --success-soft: rgba(74, 222, 128, 0.12);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.13);
+  --danger-solid: #dc2626;
+  --danger-solid-fg: #ffffff;
+  --warning: #fbbf24;
+  --warning-soft: rgba(251, 191, 36, 0.13);
+  --info: #8ec5fc;
+  --info-soft: rgba(142, 197, 252, 0.12);
+
+  --chart-1: #8f98ee;
+  --chart-2: #fbbf24;
+
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --shadow-2: 0 1px 2px rgba(0, 0, 0, 0.5), 0 6px 16px rgba(0, 0, 0, 0.4);
+  --shadow-3: 0 2px 4px rgba(0, 0, 0, 0.5), 0 18px 40px rgba(0, 0, 0, 0.6);
+}

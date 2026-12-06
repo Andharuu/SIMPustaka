@@ -1,20 +1,23 @@
-import { useCallback, useEffect, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import PageHeader from '../components/PageHeader.jsx'
 import Alert from '../components/Alert.jsx'
-import StatusBadge from '../components/StatusBadge.jsx'
+import DueBadge from '../components/DueBadge.jsx'
 import Skeleton, { SkeletonRows } from '../components/Skeleton.jsx'
-import { dashboardApi, loanApi, memberApi } from '../lib/api.js'
-import { formatDate, formatRupiah, todayISO } from '../lib/format.js'
+import { bookApi, dashboardApi, loanApi, memberApi } from '../lib/api.js'
+import { formatDate, formatRupiah } from '../lib/format.js'
 import { useCountUp } from '../lib/hooks.js'
 
+// Recharts besar; dimuat terpisah agar halaman lain tidak ikut menanggungnya.
+const DashboardCharts = lazy(() => import('../components/DashboardCharts.jsx'))
+
 /** Kartu statistik dengan angka yang dianimasikan dari nilai sebelumnya. */
-function StatCard({ label, value, hint, money = false }) {
+function StatCard({ label, value, hint, money = false, tone = '' }) {
   const animated = useCountUp(value ?? 0)
   const ready = Number.isFinite(Number(value))
 
   return (
-    <div className="stat">
+    <div className={`stat${tone ? ` stat--${tone}` : ''}`}>
       <div className="stat__label">{label}</div>
       {ready ? (
         <div className={`stat__value${money ? ' stat__value--money' : ''}`}>
@@ -32,20 +35,26 @@ export default function DashboardPage() {
   const [stats, setStats] = useState(null)
   const [rules, setRules] = useState([])
   const [activeLoans, setActiveLoans] = useState([])
+  const [allLoans, setAllLoans] = useState([])
+  const [books, setBooks] = useState([])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const [statsData, rulesData, loansData] = await Promise.all([
+      const [statsData, rulesData, loansData, historyData, booksData] = await Promise.all([
         dashboardApi.stats(),
         memberApi.rules(),
         loanApi.list(true),
+        loanApi.list(false),
+        bookApi.list(),
       ])
       setStats(statsData)
       setRules(rulesData)
       setActiveLoans(loansData)
+      setAllLoans(historyData)
+      setBooks(booksData)
       setError('')
     } catch (e) {
       setError(e.message)
@@ -94,12 +103,24 @@ export default function DashboardPage() {
           hint={stats ? `${stats.totalLoans} transaksi tercatat` : ' '}
         />
         <StatCard
-          label="Total Denda Tercatat"
+          label="Terlambat"
+          value={stats?.overdueLoans}
+          hint="Belum dikembalikan lewat jatuh tempo"
+          tone={stats?.overdueLoans > 0 ? 'danger' : ''}
+        />
+        <StatCard
+          label="Total Denda"
           value={stats?.totalFine}
           hint="Akumulasi seluruh pengembalian"
           money
         />
       </div>
+
+      {allLoans.length > 0 || books.length > 0 ? (
+        <Suspense fallback={<Skeleton height={260} style={{ marginTop: 16 }} />}>
+          <DashboardCharts loans={allLoans} books={books} />
+        </Suspense>
+      ) : null}
 
       <section className="rules">
         {rules.length === 0
@@ -156,13 +177,8 @@ export default function DashboardPage() {
                       <div className="muted" style={{ fontSize: '11.5px' }}>{loan.memberCategory}</div>
                     </td>
                     <td>{loan.bookTitle}</td>
-                    <td>{formatDate(loan.dueDate)}</td>
-                    <td>
-                      <StatusBadge
-                        status={loan.status}
-                        late={loan.active && loan.dueDate < todayISO()}
-                      />
-                    </td>
+                    <td className="nowrap">{formatDate(loan.dueDate)}</td>
+                    <td><DueBadge loan={loan} /></td>
                   </tr>
                 ))
               )}

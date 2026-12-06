@@ -21,12 +21,15 @@ public class Loan {
 
     public static final String STATUS_BORROWED = "BORROWED";
     public static final String STATUS_RETURNED = "RETURNED";
+    /** Batas perpanjangan per transaksi; tiap perpanjangan menambah satu durasi pinjam kategori anggota. */
+    public static final int MAX_RENEWALS = 2;
 
     private final String id;
     private final Member member;
     private final Book book;
     private final LocalDate loanDate;
-    private final LocalDate dueDate;
+    private LocalDate dueDate;
+    private int renewalCount;
     private LocalDate returnDate;
     private long fine;
     private int lateDays;
@@ -71,6 +74,17 @@ public class Loan {
         this.status = STATUS_RETURNED.equalsIgnoreCase(status) ? STATUS_RETURNED : STATUS_BORROWED;
     }
 
+    /** Konstruktor pemuatan data yang menyertakan jumlah perpanjangan. */
+    public Loan(String id, Member member, Book book, LocalDate loanDate, LocalDate returnDate,
+                long fine, int lateDays, String status, int renewalCount) {
+        this(id, member, book, loanDate, returnDate, fine, lateDays, status);
+        if (renewalCount < 0 || renewalCount > MAX_RENEWALS) {
+            throw new ValidationException("Jumlah perpanjangan transaksi " + id + " tidak valid: " + renewalCount);
+        }
+        this.renewalCount = renewalCount;
+        this.dueDate = this.loanDate.plusDays((long) member.getLoanPeriodDays() * (renewalCount + 1));
+    }
+
     private static LocalDate requireDate(LocalDate value, String label) {
         if (value == null) {
             throw new ValidationException(label + " wajib diisi");
@@ -100,6 +114,39 @@ public class Loan {
 
     public LocalDate getReturnDate() {
         return returnDate;
+    }
+
+    public int getRenewalCount() {
+        return renewalCount;
+    }
+
+    /** Transaksi aktif yang sudah melewati jatuh tempo pada tanggal acuan. */
+    public boolean isOverdue(LocalDate referenceDate) {
+        return !isReturned() && referenceDate.isAfter(dueDate);
+    }
+
+    /** Sisa hari sampai jatuh tempo (negatif bila sudah lewat). */
+    public long daysUntilDue(LocalDate referenceDate) {
+        return ChronoUnit.DAYS.between(referenceDate, dueDate);
+    }
+
+    /**
+     * Memperpanjang peminjaman sebesar satu durasi pinjam kategori anggota.
+     * Syarat: transaksi masih aktif, belum lewat jatuh tempo, dan belum mencapai batas perpanjangan.
+     */
+    public void renew(LocalDate today) {
+        if (isReturned()) {
+            throw new ValidationException("Transaksi " + id + " sudah dikembalikan, tidak dapat diperpanjang");
+        }
+        if (isOverdue(requireDate(today, "Tanggal perpanjangan"))) {
+            throw new ValidationException("Transaksi " + id + " sudah terlambat, kembalikan buku dan bayar denda");
+        }
+        if (renewalCount >= MAX_RENEWALS) {
+            throw new ValidationException("Transaksi " + id + " sudah diperpanjang " + MAX_RENEWALS
+                    + " kali (batas maksimal)");
+        }
+        renewalCount++;
+        dueDate = dueDate.plusDays(member.getLoanPeriodDays());
     }
 
     public long getFine() {

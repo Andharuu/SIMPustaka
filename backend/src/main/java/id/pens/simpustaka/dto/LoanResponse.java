@@ -18,5 +18,9 @@ public record LoanResponse(
         int lateDays,
         long fine,
         long fineRatePerDay,
-        int loanPeriodDays) {
+        int loanPeriodDays,
+        int renewalCount,
+        boolean overdue,
+        long daysUntilDue,
+        boolean renewable) {
 }

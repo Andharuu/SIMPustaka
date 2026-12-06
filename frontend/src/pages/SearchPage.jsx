@@ -1,152 +1,179 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import PageHeader from '../components/PageHeader.jsx'
 import Alert from '../components/Alert.jsx'
+import EmptyState from '../components/EmptyState.jsx'
+import { SkeletonRows } from '../components/Skeleton.jsx'
 import { bookApi, memberApi } from '../lib/api.js'
-import { formatDate, formatRupiah } from '../lib/format.js'
+import { formatRupiah } from '../lib/format.js'
+import { closeSearch } from '../lib/searchNav.js'
 
+const LIMIT = 20
+
+/** Halaman hasil pencarian (FR-03). Kata kunci dibaca dari `?q=`, diisi oleh kotak pencarian di topbar. */
 export default function SearchPage() {
-  const [keyword, setKeyword] = useState('')
+  const navigate = useNavigate()
+  const [params] = useSearchParams()
+  const q = (params.get('q') || '').trim()
+
   const [books, setBooks] = useState(null)
   const [members, setMembers] = useState(null)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [searched, setSearched] = useState(false)
 
-  const handleSubmit = async (event) => {
-    event.preventDefault()
-    setError('')
-    const query = keyword.trim()
-    try {
-      const [bookResult, memberResult] = await Promise.all([
-        bookApi.list(query),
-        memberApi.list(query),
-      ])
-      setBooks(bookResult)
-      setMembers(memberResult)
-      setSearched(true)
-    } catch (e) {
-      setError(e.message)
+  useEffect(() => {
+    if (!q) {
+      setBooks(null)
+      setMembers(null)
+      setLoading(false)
+      setError('')
+      return undefined
     }
-  }
+
+    let cancelled = false
+    setLoading(true)
+    // Tunda sebentar agar tidak mengirim satu permintaan per ketukan tombol.
+    const timer = setTimeout(async () => {
+      try {
+        const [bookResult, memberResult] = await Promise.all([bookApi.list(q), memberApi.list(q)])
+        if (!cancelled) {
+          setBooks(bookResult)
+          setMembers(memberResult)
+          setError('')
+        }
+      } catch (e) {
+        if (!cancelled) setError(e.message)
+      } finally {
+        if (!cancelled) setLoading(false)
+      }
+    }, 250)
+
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+    }
+  }, [q])
+
+  const showSkeleton = loading && !books
 
   return (
     <>
       <PageHeader
         title="Pencarian Data"
-        description="Mencari data buku berdasarkan judul atau identitas buku serta mencari anggota berdasarkan identitas anggota."
+        description={q
+          ? `Hasil untuk “${q}” pada data buku (judul, ID, penulis, kategori) dan anggota (ID, nama, NIM/NIP).`
+          : 'Cari buku berdasarkan judul atau identitas buku, dan anggota berdasarkan identitas anggota.'}
+        actions={(
+          <button type="button" className="btn btn--ghost btn--sm" onClick={() => closeSearch(navigate)}>
+            Batal
+            <kbd className="kbd">Esc</kbd>
+          </button>
+        )}
       />
 
       <Alert type="error">{error}</Alert>
 
-      <section className="card">
-        <div className="card__body">
-          <form className="toolbar" onSubmit={handleSubmit}>
-            <input
-              value={keyword}
-              onChange={(event) => setKeyword(event.target.value)}
-              placeholder="Kata kunci: judul buku, ID, penulis, nama anggota, NIM/NIP..."
-              aria-label="Kata kunci pencarian"
-              style={{ flex: 1 }}
-            />
-            <button type="submit" className="btn btn--primary">Cari</button>
-            <button
-              type="button"
-              className="btn btn--ghost"
-              onClick={() => { setKeyword(''); setBooks(null); setMembers(null); setSearched(false) }}
-            >
-              Bersihkan
-            </button>
-          </form>
+      {!q ? (
+        <section className="card">
+          <EmptyState
+            title="Mulai mengetik di kotak pencarian"
+            hint="Hasil buku dan anggota muncul di sini. Tekan Esc untuk kembali ke halaman sebelumnya."
+          />
+        </section>
+      ) : (
+        <div className="split">
+          <section className="card">
+            <div className="card__header">
+              <h2 className="card__title">Buku</h2>
+              <span className="card__meta">{books ? `${books.length} hasil` : 'Mencari…'}</span>
+            </div>
+            <div className="table-wrap">
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Judul</th>
+                    <th className="num">Tersedia</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {showSkeleton ? <SkeletonRows columns={3} rows={4} /> : null}
+                  {(books || []).slice(0, LIMIT).map((book) => (
+                    <tr key={book.id}>
+                      <td><Link className="row-link mono" to={`/buku?q=${encodeURIComponent(book.id)}`}>{book.id}</Link></td>
+                      <td>
+                        <div className="cell-primary">{book.title}</div>
+                        <div className="cell-secondary">{book.author} · {book.category}</div>
+                      </td>
+                      <td className="num">
+                        <span className={`badge ${book.available ? 'badge--success' : 'badge--danger'}`}>
+                          {book.availableCopies} / {book.totalCopies}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {books && books.length === 0 ? (
+                    <tr><td colSpan="3"><EmptyState title="Tidak ada buku yang sesuai" hint="Coba kata kunci lain." /></td></tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+            {books && books.length > LIMIT ? (
+              <div className="card__footer">
+                <Link className="row-link" to={`/buku?q=${encodeURIComponent(q)}`}>
+                  Lihat semua {books.length} hasil di Data Buku
+                </Link>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="card">
+            <div className="card__header">
+              <h2 className="card__title">Anggota</h2>
+              <span className="card__meta">{members ? `${members.length} hasil` : 'Mencari…'}</span>
+            </div>
+            <div className="table-wrap">
+              <table className="data">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Nama</th>
+                    <th>Kategori</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {showSkeleton ? <SkeletonRows columns={3} rows={4} /> : null}
+                  {(members || []).slice(0, LIMIT).map((member) => (
+                    <tr key={member.id}>
+                      <td><Link className="row-link mono" to={`/anggota?q=${encodeURIComponent(member.id)}`}>{member.id}</Link></td>
+                      <td>
+                        <div className="cell-primary">{member.name}</div>
+                        <div className="cell-secondary mono-sub">{member.identityNumber}</div>
+                      </td>
+                      <td>
+                        <span className="badge badge--info">{member.categoryLabel}</span>
+                        <div className="cell-secondary">
+                          {member.activeLoanCount}/{member.loanQuota} dipinjam · {formatRupiah(member.fineRatePerDay)}/hari
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {members && members.length === 0 ? (
+                    <tr><td colSpan="3"><EmptyState title="Tidak ada anggota yang sesuai" hint="Coba nama atau NIM/NIP lain." /></td></tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+            {members && members.length > LIMIT ? (
+              <div className="card__footer">
+                <Link className="row-link" to={`/anggota?q=${encodeURIComponent(q)}`}>
+                  Lihat semua {members.length} hasil di Data Anggota
+                </Link>
+              </div>
+            ) : null}
+          </section>
         </div>
-      </section>
-
-      <div className="split">
-        <section className="card">
-          <div className="card__header">
-            <h2 className="card__title">Hasil Pencarian Buku {books ? `(${books.length})` : ''}</h2>
-          </div>
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Judul</th>
-                  <th>Penulis</th>
-                  <th>Stok</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(books || []).map((book) => (
-                  <tr key={book.id}>
-                    <td className="mono">{book.id}</td>
-                    <td>
-                      {book.title}
-                      <div className="muted" style={{ fontSize: '12px' }}>{book.category}</div>
-                    </td>
-                    <td>{book.author}</td>
-                    <td>
-                      <span className={`badge ${book.available ? 'badge--success' : 'badge--danger'}`}>
-                        {book.stock}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-                {books && books.length === 0 ? (
-                  <tr><td colSpan="4" className="empty">Tidak ada buku yang sesuai.</td></tr>
-                ) : null}
-                {!books ? (
-                  <tr><td colSpan="4" className="empty">Masukkan kata kunci lalu tekan Cari.</td></tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section className="card">
-          <div className="card__header">
-            <h2 className="card__title">Hasil Pencarian Anggota {members ? `(${members.length})` : ''}</h2>
-          </div>
-          <div className="table-wrap">
-            <table className="data">
-              <thead>
-                <tr>
-                  <th>ID</th>
-                  <th>Nama</th>
-                  <th>Identitas</th>
-                  <th>Kategori</th>
-                </tr>
-              </thead>
-              <tbody>
-                {(members || []).map((member) => (
-                  <tr key={member.id}>
-                    <td className="mono">{member.id}</td>
-                    <td>{member.name}</td>
-                    <td className="mono">{member.identityNumber}</td>
-                    <td>
-                      <span className="badge badge--info">{member.categoryLabel}</span>
-                      <div className="muted" style={{ fontSize: '12px' }}>
-                        {member.activeLoanCount}/{member.loanQuota} · {member.loanPeriodDays} hari ·{' '}
-                        {formatRupiah(member.fineRatePerDay)}/hari
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-                {members && members.length === 0 ? (
-                  <tr><td colSpan="4" className="empty">Tidak ada anggota yang sesuai.</td></tr>
-                ) : null}
-                {!members ? (
-                  <tr><td colSpan="4" className="empty">Masukkan kata kunci lalu tekan Cari.</td></tr>
-                ) : null}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      </div>
-
-      {searched ? (
-        <p className="muted" style={{ fontSize: '12.5px', margin: 0 }}>
-          Pencarian dijalankan pada {formatDate(new Date().toISOString().slice(0, 10))}.
-        </p>
-      ) : null}
+      )}
     </>
   )
 }

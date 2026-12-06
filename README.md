@@ -5,7 +5,7 @@ Aplikasi pengelolaan perpustakaan (SIMPustaka) hasil rancang bangun berdasarkan
 **keanggotaan**, **pencarian data**, serta **sirkulasi peminjaman dan pengembalian**
 beserta perhitungan denda otomatis.
 
-- **Backend:** Java 21 + Spring Boot 3.5 (domain OOP murni)
+- **Backend:** Java 25 + Spring Boot 3.5 (domain OOP murni)
 - **Frontend:** React 19 + Vite 7
 - **Penyimpanan:** File Handling (berkas teks UTF-8 lokal)
 
@@ -17,6 +17,11 @@ beserta perhitungan denda otomatis.
 > 📊 **Status pengerjaan & kepatuhan terhadap instruksi** ada di
 > **[PROGRESS-PLAN.md](PROGRESS-PLAN.md)** — matriks syarat vs implementasi,
 > progres per tahapan 4 minggu, dan daftar pekerjaan yang belum selesai.
+>
+> 📄 **Laporan progres Week 3** (BAB I–III, mengikuti template kampus):
+> **`Laporan Progress Final Projek PBO Kelompok 9 - Week 3.docx`**.
+> Versi rinci Bab III dengan sitasi `berkas:baris` ada di
+> [LAPORAN-BAB-III.md](LAPORAN-BAB-III.md) / [.docx](LAPORAN-BAB-III.docx).
 
 ---
 
@@ -37,7 +42,7 @@ Aktor tunggal yang mengoperasikan sistem adalah **Petugas Perpustakaan (Admin/Op
 
 ```
 SIMPustaka/
-├── backend/                          # Java 21 + Spring Boot
+├── backend/                          # Java 25 + Spring Boot
 │   ├── mvnw / mvnw.cmd               # Maven Wrapper (tanpa instalasi Maven)
 │   ├── pom.xml
 │   └── src/
@@ -67,11 +72,11 @@ SIMPustaka/
 │   ├── package.json / vite.config.js
 │   └── src/
 │       ├── main.jsx / App.jsx        # bootstrap + routing
-│       ├── styles.css
+│       ├── styles/               # tokens, base, layout, components, pages (.css)
 │       ├── lib/
 │       │   ├── api.js                # klien API backend
 │       │   └── format.js             # format tanggal & Rupiah
-│       ├── components/               # PageHeader, Alert, StatusBadge
+│       ├── components/               # Modal, Select, Toast, Pagination, DashboardCharts, ...
 │       └── pages/
 │           ├── DashboardPage.jsx     # ringkasan
 │           ├── BooksPage.jsx         # FR-01
@@ -88,11 +93,11 @@ SIMPustaka/
 ## 3. Menjalankan Aplikasi
 
 Aplikasi terdiri dari dua proses yang **harus jalan bersamaan**: backend Java
-(port 8080) dan frontend React (port 5173). Bila backend mati, frontend akan
+(port 8080) dan frontend React (port 5174). Bila backend mati, frontend akan
 menampilkan galat proxy `ECONNREFUSED` pada setiap permintaan `/api`.
 
 ### Prasyarat
-- **JDK 21+** (diuji pada JDK 26) — cek dengan `java -version`
+- **JDK 25** (Java 25 LTS) — cek dengan `java -version`
 - **Node.js 18+** — cek dengan `node -v`
 
 ### Backend (port 8080)
@@ -129,7 +134,7 @@ cd backend
 java -jar target/simpustaka-1.0.0.jar
 ```
 
-### Frontend (port 5173)
+### Frontend (port 5174)
 
 Buka **terminal kedua** (biarkan backend tetap berjalan):
 
@@ -139,14 +144,14 @@ npm install     # cukup sekali
 npm run dev
 ```
 
-Buka <http://localhost:5173>. Vite mem-proxy seluruh `/api` ke `http://localhost:8080`,
+Buka <http://localhost:5174>. Vite mem-proxy seluruh `/api` ke `http://localhost:8080`,
 sehingga tidak diperlukan konfigurasi CORS tambahan.
 
 ### Menjalankan pengujian
 
 ```powershell
 cd backend
-.\mvnw.cmd test     # 18 pengujian aturan bisnis
+.\mvnw.cmd test     # 34 pengujian (aturan bisnis + HTTP)
 ```
 
 ### Jika muncul galat
@@ -156,7 +161,7 @@ cd backend
 | `ECONNREFUSED` / `http proxy error: /api/...` | Backend belum/tidak berjalan | Jalankan backend di terminal terpisah, tunggu sampai `Started SIMPustakaApplication` |
 | `'mvnw.cmd' is not recognized` (PowerShell) | PowerShell tidak memuat program dari folder aktif | Pakai `.\mvnw.cmd`, bukan `mvnw.cmd` |
 | `Port 8080 was already in use` | Instance backend lama masih hidup | `netstat -ano \| findstr :8080` lalu `taskkill /PID <pid> /F` |
-| `Port 5173 is in use` | Proyek lain memakai port itu | `npm run dev -- --port 5174`, atau tutup proses lama |
+| `Port 5174 is in use` | Instance Vite lama masih hidup (port dikunci `--strictPort`) | Tutup proses lama: `netstat -ano \| findstr :5174` lalu `taskkill /PID <pid> /F` |
 
 ---
 
@@ -227,28 +232,30 @@ Lokasi berkas dapat diubah melalui environment variable
 
 ## 7. Sistem Desain Antarmuka
 
-Antarmuka memakai bahasa visual minimalis presisi dengan satu aksen kromatik,
-mengikuti prinsip desain produk modern (Linear/Vercel): konten terang untuk
-permukaan kerja data, sidebar gelap sebagai jangkar visual.
+Antarmuka memakai bahasa visual minimalis dengan netral kebiruan dan satu aksen indigo-ungu yang diambil dari warna logo (`#4048a0`).
+Permukaan kerja data bersih, hierarki lewat ukuran dan bobot huruf, bukan dekorasi.
+Ikon dari Lucide (`lucide-react`), font Geist (di-host lokal lewat `@fontsource-variable`),
+animasi lewat `motion`.
 
-**Token utama** (`frontend/src/styles.css`):
+**Token utama** (`frontend/src/styles/tokens.css`, tema gelap menimpa token yang sama):
 
 | Aspek | Nilai |
 |---|---|
-| Tipografi | Inter variable, bobot 400 / 510 / 590, letter-spacing negatif pada judul |
-| Aksen tunggal | Indigo `#5e6ad2`, teks pil `#4f5ac0` |
-| Permukaan | `#fbfbfc` (halaman), `#ffffff` (kartu), `#0f1011` (sidebar) |
-| Garis | `rgba(8,9,10,0.085)` — whisper-thin, bukan border tebal |
+| Tipografi | Geist Variable + Geist Mono Variable, letter-spacing negatif pada judul |
+| Aksen tunggal | Indigo `#4048a0` (terang, sama dengan logo), `#8f98ee` (gelap) |
+| Permukaan | `#f8f8fb` (halaman), `#ffffff` (kartu) / `#0c0c12`, `#1a1a25` (gelap) |
+| Garis | `#e3e3ee` (terang), `#3d3d57` (gelap) |
 | Radius | 6px kontrol, 8px kartu kecil, 12px panel, pill penuh untuk badge |
 
 **Motion** (menjelaskan perubahan state, bukan teater):
 
-- Halaman masuk berurutan (`pageIn` + `sectionIn` bertahap 40ms per blok).
-- Baris tabel muncul bertingkat (`rowIn`, delay 25ms per baris).
+- Pindah halaman: `AnimatePresence mode="wait"` (keluar 140ms, masuk bertahap per blok).
+- Pil menu aktif meluncur antar item (`layoutId`, spring). Toggle Tabel/Galeri memakai teknik sama.
+- Modal, popover Select, panel pencarian, dan toast masuk-keluar dengan spring/ease-out.
+- Sidebar dapat dilipat jadi rail ikon lewat tombol di topbar (kiri kotak pencarian, disimpan di `localStorage`), jadi drawer di bawah 900px.
 - Tombol memberi umpan balik tekan (`scale 0.97`), kartu statistik terangkat saat hover.
-- Angka dasbor dianimasikan dengan `useCountUp` (easeOutQuint).
-- Skeleton shimmer saat data dimuat.
-- Seluruh animasi dimatikan otomatis bila pengguna mengaktifkan `prefers-reduced-motion`.
+- Angka dasbor dianimasikan dengan `useCountUp` (easeOutQuint). Skeleton shimmer saat memuat.
+- `MotionConfig reducedMotion="user"` dan `prefers-reduced-motion` mematikan gerak bagi yang memintanya.
 
 ### Komponen antarmuka utama
 

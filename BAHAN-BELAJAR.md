@@ -57,7 +57,7 @@ Kalau ditanya "sistem ini apa", jawab:
 
 ```
 ┌─────────────────────────────┐
-│  Browser (React 19 + Vite)  │   port 5173
+│  Browser (React 19 + Vite)  │   port 5174
 │  Halaman, tabel, form       │
 └──────────────┬──────────────┘
                │  HTTP JSON  (/api/...)
@@ -439,18 +439,27 @@ informasi teknis tidak hilang, tapi lapisan atas menerima exception yang bermakn
 ```
 # SIMPustaka data file
 [BOOK]
-B-001;Algoritma dan Pemrograman;Rinaldi Munir;Informatika;4
+B-001;Algoritma dan Pemrograman;Rinaldi Munir;Informatika;3;4
 
 [MEMBER]
 STUDENT;A-001;Aulia Rahmawati;3125521001
 LECTURER;A-021;Dr. Bambang Setiawan, M.Kom.;197803122003121001
 
 [LOAN]
-TRX-20261026-0001;A-001;B-001;2026-10-26;2026-11-02;;0;0;BORROWED
+TRX-20261026-0001;A-001;B-001;2026-10-26;2026-11-02;;0;0;BORROWED;0
 ```
 
+Kolom `[BOOK]`: ID, judul, penulis, kategori, **eksemplar tersedia, total eksemplar**.
 Kolom `[LOAN]`: ID, ID anggota, ID buku, tanggal pinjam, jatuh tempo, tanggal
-kembali, denda, hari terlambat, status.
+kembali, denda, hari terlambat, status, **jumlah perpanjangan**.
+
+Berkas format lama (buku 5 kolom, transaksi 9 kolom) tetap terbaca: total eksemplar
+dipulihkan sebagai `tersedia + transaksi aktif`, perpanjangan dianggap 0. Penyimpanan
+berikutnya menulis format baru. Format baru yang jumlah dipinjamnya tidak cocok dengan
+transaksi aktif ditolak sebagai berkas tidak konsisten.
+
+Contoh berkas siap pakai: `backend/sample-data/perpustakaan.sample.csv` (salin ke
+`backend/data/` bila folder data kosong; folder itu di-`.gitignore`).
 
 ### Tiga hal teknis yang layak disebut saat sidang
 
@@ -490,13 +499,15 @@ tidak perlu diubah sama sekali.
 | GET | `/api/books?q=` | Daftar / cari buku | FR-01, FR-03 |
 | POST | `/api/books` | Tambah buku | FR-01 |
 | PUT | `/api/books/{id}` | Ubah buku | FR-01 |
-| DELETE | `/api/books/{id}` | Hapus buku | FR-01 |
+| DELETE | `/api/books/{id}` | Hapus buku (ditolak bila ada riwayat transaksi) | FR-01 |
 | GET | `/api/members?q=` | Daftar / cari anggota | FR-02, FR-03 |
 | GET | `/api/members/rules` | Aturan sirkulasi per kategori | FR-02 |
 | POST | `/api/members` | Tambah anggota | FR-02 |
 | PUT | `/api/members/{id}` | Ubah anggota | FR-02 |
 | DELETE | `/api/members/{id}` | Hapus anggota | FR-02 |
 | GET | `/api/loans?active=true` | Riwayat / pinjaman aktif | FR-08 |
+| GET | `/api/loans?overdue=true` | Transaksi aktif yang lewat jatuh tempo | FR-08 |
+| POST | `/api/loans/{id}/renew` | Perpanjang satu durasi pinjam (maks. 2 kali, tidak bila terlambat) | FR-05 |
 | POST | `/api/loans` | Catat peminjaman | FR-04, FR-05 |
 | POST | `/api/loans/{id}/return` | Catat pengembalian | FR-06, FR-07 |
 | GET | `/api/dashboard/stats` | Statistik dasbor | — |
@@ -541,8 +552,12 @@ DTO memutus ketergantungan itu. `DtoMapper` yang mengubah domain → DTO.
 
 ### Struktur
 
-- **Routing** dengan `react-router-dom`. Setiap halaman dibungkus `<div className="page" key={location.pathname}>`
-  supaya animasi masuk berjalan ulang setiap pindah halaman.
+- **Routing** dengan `react-router-dom`. Setiap halaman dibungkus `<motion.div className="page" key={location.pathname}>`
+  di dalam `AnimatePresence`, sehingga halaman lama memudar keluar sebelum yang baru masuk.
+- **Gaya** dipecah di `src/styles/`: `tokens.css` (warna, bentuk, gerak; tema gelap menimpa token),
+  `base.css`, `layout.css`, `components.css`, `pages.css`. Komponen hanya boleh memakai token.
+- **Ikon** dari Lucide lewat satu barrel `components/Icons.jsx` (nama `Icon*` lama dipertahankan).
+  **Animasi** dari library `motion`. **Grafik** dari Recharts, dimuat lazy.
 - **State** memakai hook bawaan (`useState`, `useEffect`, `useMemo`, `useCallback`).
   Tidak ada state library seperti Redux karena skala aplikasi tidak membutuhkannya.
 - **Data** selalu diambil ulang dari server setelah operasi tulis. Tidak ada
@@ -575,7 +590,7 @@ menampilkan nilai akhir bila pengguna mengaktifkan `prefers-reduced-motion`.
 proxy: { '/api': { target: 'http://localhost:8080', changeOrigin: true } }
 ```
 
-Browser memandang semua request berasal dari origin yang sama (`localhost:5173`),
+Browser memandang semua request berasal dari origin yang sama (`localhost:5174`),
 jadi **tidak ada masalah CORS**. Frontend memakai path relatif `/api`, sehingga
 build yang sama bisa dipasang di belakang host apa pun tanpa diubah.
 
@@ -783,7 +798,7 @@ menemukan ini sendiri, kamu terlihat tidak memahami sistemnya.
 | Keterbatasan | Sebab | Kalau harus diperbaiki |
 |---|---|---|
 | Tidak ada login/autentikasi | Batasan masalah hanya satu aktor (Petugas) | Tambah Spring Security + tabel pengguna |
-| Tidak ada paginasi | Data uji masih wajar untuk satu tabel | Tambah parameter `page`/`size` di controller |
+| Paginasi hanya di sisi klien | Seluruh data tetap dimuat sekali; cukup untuk ratusan baris | Tambah parameter `page`/`size` di controller |
 | Seluruh data ditulis ulang tiap perubahan | Sederhana dan aman untuk skala kecil | Ganti ke database atau tulis inkremental |
 | Denda tidak mencatat status pembayaran | Tidak diminta; laporan hanya minta perhitungan | Tambah field `paidAt` di `Loan` |
 | File rusak → data di memori dikosongkan | Aplikasi diutamakan tetap hidup | Tambah backup otomatis sebelum menimpa |
@@ -824,6 +839,13 @@ Dokumen ini diperbarui setiap ada perubahan pada sistem.
 | 2026-11-15 | Perombakan UI: sistem desain minimalis, motion, skeleton, aksesibilitas WCAG AA | §11 |
 | 2026-11-15 | Data uji: 100 buku, 30 anggota (20 mahasiswa + 10 dosen), 32 transaksi | §4, §13 |
 | 2026-11-15 | UI dinamis: combobox kustom, pencarian global di topbar, sortir tabel, galeri buku | §11, §12.E |
+| 2026-12-01 | Port dev disatukan 5174; update buku/anggota divalidasi atomik; NIM/NIP unik saat update; buku/anggota berriwayat tidak bisa dihapus | §2, §9, §10 |
+| 2026-12-01 | `stock` dipecah jadi `totalCopies` + `availableCopies` (format CSV 6 kolom, migrasi otomatis dari format lama) | §9, §10 |
+| 2026-12-01 | Fitur terlambat (`?overdue=true`, kartu dasbor) dan perpanjangan (`/renew`, CSV 10 kolom transaksi) | §9, §10 |
+| 2026-12-01 | Frontend: tema gelap, grafik dasbor (Recharts, lazy-load), paginasi, empty state, focus trap Modal, badge sisa hari | §11 |
+| 2026-12-01 | Test: 34 (27 `LibraryManagerTest` + 7 `ApiIntegrationTest` lewat MockMvc) | §12.F |
+| 2026-12-01 | Alur pencarian: fokus kotak pencarian membuka `/pencarian?q=`, Esc/Batal kembali ke halaman terakhir (`lib/searchNav.js`); formulir peminjaman dipindah ke modal; tabel Riwayat dirombak | §11 |
+| 2026-12-01 | Redesain frontend menyeluruh: token netral kebiruan + aksen indigo `#4048a0` (diukur dari piksel logo), font Geist lokal, ikon Lucide, animasi `motion` (transisi halaman, pil nav, modal, toast), sidebar lipat (tombol di topbar, kiri pencarian) + drawer mobile, stylesheet dipecah jadi 5 berkas | §11 |
 
 ---
 

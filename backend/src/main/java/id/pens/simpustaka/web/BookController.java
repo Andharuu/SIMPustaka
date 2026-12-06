@@ -45,14 +45,14 @@ public class BookController {
     @ResponseStatus(HttpStatus.CREATED)
     public BookResponse create(@Valid @RequestBody BookRequest request) {
         Book book = libraryManager.addBook(request.id(), request.title(), request.author(),
-                request.category(), request.stock());
+                request.category(), request.totalCopies());
         return DtoMapper.toBook(book);
     }
 
     @PutMapping("/{id}")
     public BookResponse update(@PathVariable String id, @Valid @RequestBody BookRequest request) {
         Book book = libraryManager.updateBook(id, request.title(), request.author(),
-                request.category(), request.stock());
+                request.category(), request.totalCopies());
         return DtoMapper.toBook(book);
     }
 

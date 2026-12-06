@@ -24,7 +24,7 @@ public record BookRequest(
         @Size(max = 60, message = "Kategori maksimal 60 karakter")
         String category,
 
-        @NotNull(message = "Stok buku wajib diisi")
-        @Min(value = 0, message = "Stok buku tidak boleh negatif")
-        Integer stock) {
+        @NotNull(message = "Jumlah eksemplar buku wajib diisi")
+        @Min(value = 0, message = "Jumlah eksemplar buku tidak boleh negatif")
+        Integer totalCopies) {
 }

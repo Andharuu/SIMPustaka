@@ -50,7 +50,7 @@ class LibraryManagerTest {
         manager.updateBook("B-001", "Algoritma dan Pemrograman Edisi 2", "Rinaldi Munir", "Informatika", 5);
         Book updated = manager.findBook("B-001");
         assertThat(updated.getTitle()).contains("Edisi 2");
-        assertThat(updated.getStock()).isEqualTo(5);
+        assertThat(updated.getAvailableCopies()).isEqualTo(5);
 
         manager.deleteBook("B-001");
         assertThat(manager.getBooks()).isEmpty();
@@ -122,7 +122,7 @@ class LibraryManagerTest {
 
         assertThat(studentLoan.getDueDate()).isEqualTo(loanDate.plusDays(7));
         assertThat(lecturerLoan.getDueDate()).isEqualTo(loanDate.plusDays(14));
-        assertThat(manager.findBook("B-001").getStock()).isEqualTo(3);
+        assertThat(manager.findBook("B-001").getAvailableCopies()).isEqualTo(3);
     }
 
     @Test
@@ -187,7 +187,7 @@ class LibraryManagerTest {
         assertThat(returned.getLateDays()).isZero();
         assertThat(returned.getFine()).isZero();
         assertThat(returned.getStatus()).isEqualTo(Loan.STATUS_RETURNED);
-        assertThat(manager.findBook("B-001").getStock()).isEqualTo(2);
+        assertThat(manager.findBook("B-001").getAvailableCopies()).isEqualTo(2);
         assertThat(manager.findMember("A-001").getActiveLoanCount()).isZero();
     }
 
@@ -257,7 +257,7 @@ class LibraryManagerTest {
         reloaded.loadFromStorage();
 
         assertThat(reloaded.getBooks()).hasSize(1);
-        assertThat(reloaded.getBooks().get(0).getStock()).isEqualTo(4);
+        assertThat(reloaded.getBooks().get(0).getAvailableCopies()).isEqualTo(4);
         assertThat(reloaded.getMembers()).hasSize(1);
         assertThat(reloaded.getMembers().get(0)).isInstanceOf(id.pens.simpustaka.domain.Lecturer.class);
         assertThat(reloaded.getLoanHistory()).hasSize(1);
@@ -309,5 +309,171 @@ class LibraryManagerTest {
         assertThatThrownBy(() -> manager.returnBook(loan.getId(), LocalDate.of(2026, 8, 1)))
                 .isInstanceOf(ValidationException.class)
                 .hasMessageContaining("sebelum tanggal peminjaman");
+    }
+
+    // ------------------------------------------------------- regresi update/hapus
+    @Test
+    @DisplayName("Update buku gagal validasi tidak mengubah data sama sekali")
+    void failedBookUpdateLeavesBookUntouched() {
+        manager.addBook("B-001", "Judul Lama", "Penulis Lama", "Informatika", 3);
+
+        assertThatThrownBy(() -> manager.updateBook("B-001", "Judul Baru", "Penulis Baru", "Informatika", -1))
+                .isInstanceOf(ValidationException.class);
+
+        Book book = manager.findBook("B-001");
+        assertThat(book.getTitle()).isEqualTo("Judul Lama");
+        assertThat(book.getAuthor()).isEqualTo("Penulis Lama");
+        assertThat(book.getAvailableCopies()).isEqualTo(3);
+    }
+
+    @Test
+    @DisplayName("Update anggota menolak NIM/NIP milik anggota lain dan tidak mengubah nama")
+    void memberUpdateRejectsDuplicateIdentity() {
+        manager.addMember(MemberType.STUDENT, "M-001", "Aulia", "3125521001");
+        manager.addMember(MemberType.STUDENT, "M-002", "Budi", "3125521002");
+
+        assertThatThrownBy(() -> manager.updateMember("M-002", MemberType.STUDENT, "Budi Baru", "3125521001"))
+                .isInstanceOf(ValidationException.class);
+
+        assertThat(manager.findMember("M-002").getName()).isEqualTo("Budi");
+        assertThat(manager.findMember("M-002").getIdentityNumber()).isEqualTo("3125521002");
+    }
+
+    @Test
+    @DisplayName("Buku dan anggota yang punya riwayat transaksi tidak dapat dihapus")
+    void entitiesWithHistoryCannotBeDeleted() {
+        manager.addBook("B-001", "Algoritma", "Munir", "Informatika", 2);
+        manager.addMember(MemberType.STUDENT, "M-001", "Aulia", "3125521001");
+        Loan loan = manager.borrowBook("M-001", "B-001", LocalDate.of(2026, 11, 1));
+        manager.returnBook(loan.getId(), LocalDate.of(2026, 11, 3));
+
+        assertThatThrownBy(() -> manager.deleteBook("B-001")).isInstanceOf(ValidationException.class);
+        assertThatThrownBy(() -> manager.deleteMember("M-001")).isInstanceOf(ValidationException.class);
+
+        // Data tetap bisa dimuat ulang tanpa galat konsistensi.
+        LibraryManager reloaded = new LibraryManager(new FileDataManager(tempDirectory.toString(), "perpustakaan.csv"));
+        reloaded.loadFromStorage();
+        assertThat(reloaded.getLoans()).hasSize(1);
+    }
+
+    // ------------------------------------------------------- total vs tersedia
+    @Test
+    @DisplayName("Total eksemplar tidak boleh kurang dari yang sedang dipinjam")
+    void totalCopiesCannotDropBelowBorrowed() {
+        manager.addBook("B-001", "Buku A", "Penulis", "Umum", 3);
+        manager.addMember(MemberType.STUDENT, "M-001", "Aulia", "3125521001");
+        manager.borrowBook("M-001", "B-001", LocalDate.of(2026, 11, 1));
+
+        assertThatThrownBy(() -> manager.updateBook("B-001", "Buku A", "Penulis", "Umum", 0))
+                .isInstanceOf(ValidationException.class);
+
+        manager.updateBook("B-001", "Buku A", "Penulis", "Umum", 5);
+        Book book = manager.findBook("B-001");
+        assertThat(book.getTotalCopies()).isEqualTo(5);
+        assertThat(book.getAvailableCopies()).isEqualTo(4);
+        assertThat(book.getBorrowedCopies()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("Berkas format lama (5 kolom) dimigrasi: total = tersedia + dipinjam")
+    void legacyFileIsMigrated() throws IOException {
+        String legacy = String.join("\n",
+                "[BOOK]",
+                "B-001;Buku A;Penulis;Umum;2",
+                "[MEMBER]",
+                "STUDENT;M-001;Aulia;3125521001",
+                "[LOAN]",
+                "TRX-20261101-0001;M-001;B-001;2026-11-01;2026-11-08;;0;0;BORROWED",
+                "");
+        Files.writeString(tempDirectory.resolve("perpustakaan.csv"), legacy, StandardCharsets.UTF_8);
+
+        LibraryManager legacyManager = new LibraryManager(
+                new FileDataManager(tempDirectory.toString(), "perpustakaan.csv"));
+        legacyManager.loadFromStorage();
+
+        Book book = legacyManager.findBook("B-001");
+        assertThat(book.getAvailableCopies()).isEqualTo(2);
+        assertThat(book.getTotalCopies()).isEqualTo(3);
+
+        // Disimpan ulang dalam format baru lalu dimuat kembali tanpa berubah.
+        legacyManager.persist();
+        LibraryManager reloaded = new LibraryManager(
+                new FileDataManager(tempDirectory.toString(), "perpustakaan.csv"));
+        reloaded.loadFromStorage();
+        assertThat(reloaded.findBook("B-001").getTotalCopies()).isEqualTo(3);
+        assertThat(reloaded.findBook("B-001").getAvailableCopies()).isEqualTo(2);
+    }
+
+    @Test
+    @DisplayName("Berkas format baru yang tidak cocok dengan transaksi aktif ditolak")
+    void inconsistentCopiesAreReported() throws IOException {
+        String broken = String.join("\n",
+                "[BOOK]",
+                "B-001;Buku A;Penulis;Umum;2;3",
+                "[MEMBER]",
+                "STUDENT;M-001;Aulia;3125521001",
+                "[LOAN]",
+                "");
+        Files.writeString(tempDirectory.resolve("perpustakaan.csv"), broken, StandardCharsets.UTF_8);
+
+        LibraryManager brokenManager = new LibraryManager(
+                new FileDataManager(tempDirectory.toString(), "perpustakaan.csv"));
+        assertThatThrownBy(brokenManager::loadFromStorage)
+                .isInstanceOf(id.pens.simpustaka.exception.DataAccessException.class);
+    }
+
+    // ------------------------------------------------------- overdue + perpanjangan
+    @Test
+    @DisplayName("Daftar terlambat hanya memuat transaksi aktif yang lewat jatuh tempo")
+    void overdueListContainsOnlyActiveLateLoans() {
+        manager.addBook("B-001", "Buku A", "Penulis", "Umum", 3);
+        manager.addBook("B-002", "Buku B", "Penulis", "Umum", 3);
+        manager.addMember(MemberType.STUDENT, "M-001", "Aulia", "3125521001");
+        Loan late = manager.borrowBook("M-001", "B-001", LocalDate.of(2026, 11, 1));   // jatuh tempo 8 Nov
+        Loan onTime = manager.borrowBook("M-001", "B-002", LocalDate.of(2026, 11, 20)); // jatuh tempo 27 Nov
+
+        List<Loan> overdue = manager.getOverdueLoans(LocalDate.of(2026, 11, 25));
+        assertThat(overdue).extracting(Loan::getId).containsExactly(late.getId());
+
+        manager.returnBook(late.getId(), LocalDate.of(2026, 11, 25));
+        assertThat(manager.getOverdueLoans(LocalDate.of(2026, 11, 25))).isEmpty();
+        assertThat(onTime.isOverdue(LocalDate.of(2026, 11, 27))).isFalse();
+        assertThat(onTime.isOverdue(LocalDate.of(2026, 11, 28))).isTrue();
+    }
+
+    @Test
+    @DisplayName("Perpanjangan menambah satu durasi kategori, maksimal dua kali, tidak untuk yang terlambat")
+    void renewalRules() {
+        manager.addBook("B-001", "Buku A", "Penulis", "Umum", 3);
+        manager.addMember(MemberType.STUDENT, "M-001", "Aulia", "3125521001");
+        Loan loan = manager.borrowBook("M-001", "B-001", LocalDate.now());
+        LocalDate originalDue = loan.getDueDate();
+
+        manager.renewLoan(loan.getId(), LocalDate.now());
+        assertThat(loan.getDueDate()).isEqualTo(originalDue.plusDays(7));
+        manager.renewLoan(loan.getId(), LocalDate.now());
+        assertThat(loan.getDueDate()).isEqualTo(originalDue.plusDays(14));
+        assertThatThrownBy(() -> manager.renewLoan(loan.getId(), LocalDate.now()))
+                .isInstanceOf(ValidationException.class);
+
+        manager.addBook("B-002", "Buku B", "Penulis", "Umum", 3);
+        Loan old = manager.borrowBook("M-001", "B-002", LocalDate.of(2026, 1, 1));
+        assertThatThrownBy(() -> manager.renewLoan(old.getId(), LocalDate.of(2026, 1, 20)))
+                .isInstanceOf(ValidationException.class);
+    }
+
+    @Test
+    @DisplayName("Jumlah perpanjangan tersimpan dan jatuh tempo konsisten setelah dimuat ulang")
+    void renewalSurvivesReload() {
+        manager.addBook("B-001", "Buku A", "Penulis", "Umum", 3);
+        manager.addMember(MemberType.LECTURER, "D-001", "Dr. Budi", "198001012005011001");
+        Loan loan = manager.borrowBook("D-001", "B-001", LocalDate.now());
+        manager.renewLoan(loan.getId(), LocalDate.now());
+
+        LibraryManager reloaded = new LibraryManager(new FileDataManager(tempDirectory.toString(), "perpustakaan.csv"));
+        reloaded.loadFromStorage();
+        Loan restored = reloaded.findLoan(loan.getId());
+        assertThat(restored.getRenewalCount()).isEqualTo(1);
+        assertThat(restored.getDueDate()).isEqualTo(loan.getDueDate());
     }
 }

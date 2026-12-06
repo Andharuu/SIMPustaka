@@ -8,7 +8,7 @@ beres dan yang belum, serta mencatat tindakan berikutnya.
 > sistem, penambahan dokumen, atau perubahan status pekerjaan. Bagian
 > [Log Pembaruan](#7-log-pembaruan) wajib ditambah barisnya.
 
-**Terakhir diperbarui:** 2026-11-15
+**Terakhir diperbarui:** 2026-11-15 (BAB III selesai)
 
 ---
 
@@ -28,11 +28,12 @@ beres dan yang belum, serta mencatat tindakan berikutnya.
 
 | Aspek | Status | Keterangan |
 |---|---|---|
-| **Source code (Java)** | ✅ Selesai | 30 berkas Java, 18 unit test lulus |
+| **Source code (Java)** | ✅ Selesai | 30 berkas Java, 34 test lulus (27 aturan bisnis + 7 HTTP) |
 | **Spesifikasi fungsional (A)** | ✅ 7/7 terpenuhi | Diuji langsung ke API berjalan |
 | **Spesifikasi OOP (B)** | ✅ 9/9 terpenuhi | Dibuktikan dengan nomor baris kode |
 | **Laporan BAB I–II** | ✅ Ada | Dari laporan progres |
-| **Laporan BAB III–V** | ❌ Belum ada | Prioritas tertinggi |
+| **Laporan BAB III** | ✅ Selesai | Dua versi: `Week 3.docx` (20 hlm, mengikuti template laporan progres) dan `LAPORAN-BAB-III.docx` (37 hlm, versi rinci) |
+| **Laporan BAB IV–V** | ❌ Belum ada | Prioritas berikutnya |
 | **Video demonstrasi** | ❌ Belum ada | Wajib, 5–10 menit |
 | **Presentasi & tanya jawab** | ⏳ Persiapan | Bahan ada di `BAHAN-BELAJAR.md` |
 
@@ -116,7 +117,7 @@ Instruksi Bagian 7.
 |---|---|---|
 | **BAB I** Pendahuluan | Latar belakang, rumusan masalah, tujuan, batasan | ✅ Ada |
 | **BAB II** Analisis & Perancangan | Deskripsi sistem, kebutuhan fungsional, Use Case, Class Diagram, penjelasan kelas | ✅ Ada |
-| **BAB III** Implementasi | Lingkungan pengembangan, struktur program, implementasi class/object, Encapsulation, Inheritance, Polymorphism, Abstraction, Exception + Collection | ❌ **BELUM** |
+| **BAB III** Implementasi | Lingkungan pengembangan, struktur program, implementasi class/object, Encapsulation, Inheritance, Polymorphism, Abstraction, Exception + Collection | ✅ **`Laporan Progress ... - Week 3.docx`** (20 hlm, format template) |
 | **BAB IV** Pengujian & Hasil | Skenario pengujian, hasil, screenshot, analisis | ❌ **BELUM** |
 | **BAB V** Kesimpulan | Kesimpulan, kendala, saran pengembangan | ❌ **BELUM** |
 
@@ -167,7 +168,7 @@ Instruksi Bagian 6.
 
 ### Minggu 4 — Pengujian dan Finalisasi — ⏳ Sebagian
 
-- [x] Melakukan pengujian keseluruhan aplikasi (18 unit test + uji API + uji UI)
+- [x] Melakukan pengujian keseluruhan aplikasi (34 test + uji API + uji UI)
 - [x] Memperbaiki kesalahan program
 - [ ] Menyelesaikan dokumentasi (BAB III–V)
 - [ ] Membuat video demonstrasi
@@ -182,8 +183,8 @@ Diurutkan berdasarkan bobot penilaian (Bagian 8 instruksi).
 
 | Prioritas | Gap | Bobot terdampak | Tindakan | Status |
 |---|---|---|---|---|
-| **P1** | BAB III Implementasi belum ada | Dokumentasi 10% | Tulis dari kode nyata: lingkungan, struktur, 4 pilar OOP dengan potongan kode | ⬜ Belum |
-| **P1** | BAB IV Pengujian belum ada | Dokumentasi 10% | Ambil 18 unit test + skenario manual sebagai bukti, sertakan screenshot | ⬜ Belum |
+| ~~P1~~ | ~~BAB III Implementasi~~ | — | **Selesai** → `LAPORAN-BAB-III.md` | ✅ Selesai |
+| **P1** | BAB IV Pengujian belum ada | Dokumentasi 10% | Ambil 34 test + skenario manual sebagai bukti, sertakan screenshot | ⬜ Belum |
 | **P1** | BAB V Kesimpulan belum ada | Dokumentasi 10% | Ringkas capaian per FR + kendala + saran | ⬜ Belum |
 | **P2** | Video demonstrasi belum ada | Presentasi 10% | Rekam 5–10 menit mengikuti alur di `BAHAN-BELAJAR.md` | ⬜ Belum |
 | **P3** | Konfirmasi bentuk antarmuka (web vs Swing) | Risiko administrasi | Tanyakan ke dosen sebelum pengumpulan | ⬜ Belum |
@@ -212,6 +213,13 @@ Cara menjawabnya ada di `BAHAN-BELAJAR.md` §12.
 | 2026-11-15 | Dokumen dibuat; audit menyeluruh terhadap `INSTRUKSI FINAL PROJECT PBO` | Seluruh bagian |
 | 2026-11-15 | Verifikasi: 9/9 konsep OOP + 7/7 spesifikasi fungsional lulus uji | §2, §3 |
 | 2026-11-15 | Teridentifikasi gap: BAB III–V, video, presentasi belum ada | §4, §6 |
+| 2026-11-15 | **BAB III Implementasi selesai** — 8 subbab + 2 lampiran, 31 blok kode dikutip verbatim, 32 sitasi diverifikasi (nomor baris + isi identik) | §1, §4, §6, §7 |
+| 2026-11-16 | BAB III diekspor ke Word (`.docx`, 37 halaman) + PDF; perangkat keras ditulis sebagai **dua device** | §1, §4, §7 |
+| 2026-12-01 | Audit menyeluruh + plan perbaikan. Backend: validasi atomik `updateBook`/`updateMember`, cek NIM/NIP duplikat saat update, blokir hapus buku/anggota yang punya riwayat; +3 test (total 21). Port dev disatukan 5174. Frontend: tema gelap + tombol toggle | §1, §6, §7 |
+| 2026-12-01 | `stock` dipecah jadi `totalCopies`/`availableCopies` (CSV 6 kolom, migrasi otomatis); fitur terlambat + perpanjangan (`?overdue=true`, `/renew`, CSV 10 kolom); +`ApiIntegrationTest` (34 test total); sample CSV di `backend/sample-data/`. Frontend: grafik dasbor (Recharts), paginasi, empty state, focus trap, badge sisa hari | §1, §6, §7 |
+| 2026-12-01 | Redesain frontend menyeluruh: `styles.css` dipecah jadi `styles/` (5 berkas), ikon Lucide, font Geist lokal, animasi `motion`, sidebar lipat/drawer, tema terang+gelap diperbarui; aksen mengikuti warna logo (indigo `#4048a0`); tombol ciutkan sidebar dipindah ke topbar | §1, §7 |
+| 2026-12-01 | Frontend: formulir peminjaman jadi modal (tombol Tambah Peminjaman di kanan atas); Pencarian Data dihapus dari sidebar dan dibuka lewat kotak pencarian topbar (Esc/Batal kembali ke halaman terakhir, kata kunci di `?q=`); tabel Riwayat dirombak (filter segmen + hitungan, 6 kolom, denda rata kanan, footer total) | §1, §7 |
+| 2026-11-16 | Laporan progres **Week 3** dibuat dari template Week 2: perangkat keras 2 device, struktur ditambah `frontend/`, rujukan Java Swing diperbarui menjadi web GUI | §1, §4, §7 |
 
 ---
 

@@ -3,44 +3,43 @@ import PageHeader from '../components/PageHeader.jsx'
 import Alert from '../components/Alert.jsx'
 import StatusBadge from '../components/StatusBadge.jsx'
 import SortHeader from '../components/SortHeader.jsx'
-import Select from '../components/Select.jsx'
+import SegmentedControl from '../components/SegmentedControl.jsx'
+import Pagination from '../components/Pagination.jsx'
+import EmptyState from '../components/EmptyState.jsx'
+import { SkeletonRows } from '../components/Skeleton.jsx'
+import { IconHistory, IconRefresh, IconSearch } from '../components/Icons.jsx'
 import { loanApi } from '../lib/api.js'
-import { formatDate, formatRupiah, todayISO } from '../lib/format.js'
+import { formatDate, formatRupiah } from '../lib/format.js'
 import { useSortable } from '../lib/sort.js'
+import { usePagination } from '../lib/hooks.js'
 
-const FILTER_OPTIONS = [
-  { value: 'ALL', label: 'Semua transaksi' },
-  { value: 'ACTIVE', label: 'Masih dipinjam' },
-  { value: 'RETURNED', label: 'Sudah dikembalikan' },
-  { value: 'LATE', label: 'Terlambat' },
-]
+/**
+ * Keterlambatan sebuah transaksi. Yang sudah dikembalikan memakai nilai final
+ * dari server; yang masih berjalan dihitung dari status `overdue` server sehingga
+ * tanggal acuan sama dengan yang dipakai backend.
+ */
+function lateInfo(loan) {
+  if (!loan.active) {
+    return { days: loan.lateDays, fine: loan.fine, projected: false }
+  }
+  const days = loan.overdue ? Math.abs(loan.daysUntilDue) : 0
+  return { days, fine: days * loan.fineRatePerDay, projected: days > 0 }
+}
 
 const COLUMNS = [
   { key: 'id', get: (loan) => loan.id, type: 'text' },
   { key: 'member', get: (loan) => loan.memberName, type: 'text' },
-  { key: 'category', get: (loan) => loan.memberCategory, type: 'text' },
   { key: 'book', get: (loan) => loan.bookTitle, type: 'text' },
   { key: 'loanDate', get: (loan) => loan.loanDate, type: 'date' },
-  { key: 'dueDate', get: (loan) => loan.dueDate, type: 'date' },
-  { key: 'returnDate', get: (loan) => loan.returnDate, type: 'date' },
-  { key: 'late', get: (loan) => loan.lateDays, type: 'number' },
-  { key: 'fine', get: (loan) => loan.fine, type: 'number' },
+  { key: 'fine', get: (loan) => lateInfo(loan).fine, type: 'number' },
 ]
-
-/** Selisih hari keterlambatan terhadap tanggal jatuh tempo (0 bila belum lewat). */
-function daysLate(dueDate, referenceDate) {
-  const due = new Date(`${dueDate}T00:00:00`)
-  const ref = new Date(`${referenceDate}T00:00:00`)
-  if (Number.isNaN(due.getTime()) || Number.isNaN(ref.getTime())) return 0
-  const diff = Math.round((ref - due) / (1000 * 60 * 60 * 24))
-  return diff > 0 ? diff : 0
-}
 
 export default function HistoryPage() {
   const [loans, setLoans] = useState([])
   const [filter, setFilter] = useState('ALL')
   const [keyword, setKeyword] = useState('')
   const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
 
   const load = useCallback(async () => {
     try {
@@ -49,6 +48,8 @@ export default function HistoryPage() {
       setError('')
     } catch (e) {
       setError(e.message)
+    } finally {
+      setLoading(false)
     }
   }, [])
 
@@ -56,25 +57,26 @@ export default function HistoryPage() {
     load()
   }, [load])
 
-  /** Hari & denda terlambat: final bila sudah dikembalikan, perkiraan bila masih berjalan. */
-  const lateInfo = (loan) => {
-    if (!loan.active) {
-      return { days: loan.lateDays, fine: loan.fine, projected: false }
-    }
-    const days = daysLate(loan.dueDate, todayISO())
-    return { days, fine: days * loan.fineRatePerDay, projected: days > 0 }
-  }
+  const counts = useMemo(() => ({
+    ALL: loans.length,
+    ACTIVE: loans.filter((loan) => loan.active).length,
+    RETURNED: loans.filter((loan) => !loan.active).length,
+    LATE: loans.filter((loan) => loan.lateDays > 0 || loan.overdue).length,
+  }), [loans])
+
+  const filterOptions = useMemo(() => [
+    { value: 'ALL', label: 'Semua', count: counts.ALL },
+    { value: 'ACTIVE', label: 'Dipinjam', count: counts.ACTIVE },
+    { value: 'RETURNED', label: 'Dikembalikan', count: counts.RETURNED },
+    { value: 'LATE', label: 'Terlambat', count: counts.LATE },
+  ], [counts])
 
   const filtered = useMemo(() => {
     const needle = keyword.trim().toLowerCase()
-    const today = todayISO()
-    // Pinjaman yang masih berjalan tetapi sudah lewat jatuh tempo juga terlambat,
-    // walaupun denda belum final sampai buku dikembalikan.
-    const isLate = (loan) => loan.lateDays > 0 || (loan.active && loan.dueDate < today)
     return loans.filter((loan) => {
       if (filter === 'ACTIVE' && !loan.active) return false
       if (filter === 'RETURNED' && loan.active) return false
-      if (filter === 'LATE' && !isLate(loan)) return false
+      if (filter === 'LATE' && !(loan.lateDays > 0 || loan.overdue)) return false
       if (!needle) return true
       return [loan.id, loan.memberId, loan.memberName, loan.bookId, loan.bookTitle]
         .filter(Boolean)
@@ -83,102 +85,121 @@ export default function HistoryPage() {
   }, [loans, filter, keyword])
 
   const { sorted, sort, toggle } = useSortable(filtered, COLUMNS, 'loanDate', 'desc')
+  const pager = usePagination(sorted, 15, `${filter}|${keyword}`)
 
-  const totalFine = filtered.reduce((sum, loan) => sum + (loan.fine || 0), 0)
+  const totalFine = filtered.reduce((sum, loan) => sum + lateInfo(loan).fine, 0)
+  const hasProjected = filtered.some((loan) => lateInfo(loan).projected)
 
   return (
     <>
       <PageHeader
         title="Riwayat Transaksi"
-        description="Menyimpan dan menampilkan riwayat transaksi peminjaman serta pengembalian buku untuk keperluan penelusuran data."
+        description="Seluruh transaksi peminjaman dan pengembalian buku, lengkap dengan keterlambatan dan denda."
+        actions={(
+          <button type="button" className="btn btn--ghost btn--sm" onClick={load}>
+            <IconRefresh size={15} />
+            Muat Ulang
+          </button>
+        )}
       />
 
       <Alert type="error">{error}</Alert>
 
       <section className="card">
-        <div className="card__header">
-          <h2 className="card__title">Riwayat ({filtered.length} transaksi)</h2>
-          <div className="toolbar">
+        <div className="card__header card__header--toolbar">
+          <SegmentedControl
+            options={filterOptions}
+            value={filter}
+            onChange={setFilter}
+            layoutId="history-filter-thumb"
+            ariaLabel="Filter transaksi"
+          />
+          <label className="input-icon">
+            <IconSearch size={15} />
             <input
               value={keyword}
               onChange={(event) => setKeyword(event.target.value)}
-              placeholder="Telusuri ID transaksi, anggota, atau buku..."
+              placeholder="Cari ID transaksi, anggota, atau buku…"
               aria-label="Penelusuran transaksi"
             />
-            <Select
-              value={filter}
-              onChange={setFilter}
-              options={FILTER_OPTIONS}
-              ariaLabel="Filter transaksi"
-            />
-            <button type="button" className="btn btn--ghost btn--sm" onClick={load}>Muat Ulang</button>
-          </div>
+          </label>
         </div>
+
         <div className="table-wrap">
-          <table className="data">
+          <table className="data data--history">
             <thead>
               <tr>
-                <SortHeader label="ID Transaksi" sortKey="id" sort={sort} onToggle={toggle} />
+                <SortHeader label="Transaksi" sortKey="id" sort={sort} onToggle={toggle} />
                 <SortHeader label="Anggota" sortKey="member" sort={sort} onToggle={toggle} />
-                <SortHeader label="Kategori" sortKey="category" sort={sort} onToggle={toggle} />
                 <SortHeader label="Buku" sortKey="book" sort={sort} onToggle={toggle} />
-                <SortHeader label="Tgl Pinjam" sortKey="loanDate" sort={sort} onToggle={toggle} />
-                <SortHeader label="Jatuh Tempo" sortKey="dueDate" sort={sort} onToggle={toggle} />
-                <SortHeader label="Tgl Kembali" sortKey="returnDate" sort={sort} onToggle={toggle} />
-                <SortHeader label="Terlambat" sortKey="late" sort={sort} onToggle={toggle} />
-                <SortHeader label="Denda" sortKey="fine" sort={sort} onToggle={toggle} />
+                <SortHeader label="Periode" sortKey="loanDate" sort={sort} onToggle={toggle} />
+                <SortHeader label="Denda" sortKey="fine" sort={sort} onToggle={toggle} align="right" />
                 <th>Status</th>
               </tr>
             </thead>
             <tbody>
-              {sorted.map((loan) => (
-                <tr key={loan.id}>
-                  <td className="mono">{loan.id}</td>
-                  <td>
-                    {loan.memberName}
-                    <div className="muted mono" style={{ fontSize: '12px' }}>{loan.memberId}</div>
-                  </td>
-                  <td>{loan.memberCategory}</td>
-                  <td>
-                    {loan.bookTitle}
-                    <div className="muted mono" style={{ fontSize: '12px' }}>{loan.bookId}</div>
-                  </td>
-                  <td>{formatDate(loan.loanDate)}</td>
-                  <td>{formatDate(loan.dueDate)}</td>
-                  <td>{formatDate(loan.returnDate)}</td>
-                  <td>
-                    {lateInfo(loan).days > 0
-                      ? `${lateInfo(loan).days} hari${lateInfo(loan).projected ? ' *' : ''}`
-                      : '-'}
-                  </td>
-                  <td
-                    title={lateInfo(loan).projected
+              {loading ? <SkeletonRows columns={7} rows={6} /> : null}
+              {pager.pageItems.map((loan) => {
+                const late = lateInfo(loan)
+                return (
+                  <tr key={loan.id}>
+                    <td className="mono">{loan.id}</td>
+                    <td>
+                      <div className="cell-primary">{loan.memberName}</div>
+                      <div className="cell-secondary">{loan.memberCategory} · {loan.memberId}</div>
+                    </td>
+                    <td>
+                      <div className="cell-primary">{loan.bookTitle}</div>
+                      <div className="cell-secondary mono-sub">{loan.bookId}</div>
+                    </td>
+                    <td className="nowrap">
+                      <div className="cell-primary">{formatDate(loan.loanDate)}</div>
+                      <div className="cell-secondary">Tempo {formatDate(loan.dueDate)}</div>
+                    </td>
+                    <td className="num nowrap" title={late.projected
                       ? 'Perkiraan denda berjalan; nilai final dihitung saat buku dikembalikan'
                       : undefined}
-                  >
-                    {lateInfo(loan).projected
-                      ? <span className="muted">≈ {formatRupiah(lateInfo(loan).fine)}</span>
-                      : (loan.fine > 0 ? formatRupiah(loan.fine) : '-')}
-                  </td>
-                  <td>
-                    <StatusBadge
-                      status={loan.status}
-                      late={loan.active && loan.dueDate < todayISO()}
+                    >
+                      {late.fine > 0 ? (
+                        <>
+                          <div className={late.projected ? 'cell-fine cell-fine--projected' : 'cell-fine'}>
+                            {late.projected ? '≈ ' : ''}{formatRupiah(late.fine)}
+                          </div>
+                          <div className="cell-secondary">{late.days} hari terlambat</div>
+                        </>
+                      ) : (
+                        <span className="muted">—</span>
+                      )}
+                    </td>
+                    <td>
+                      <StatusBadge status={loan.status} late={loan.active && loan.overdue} />
+                      {loan.returnDate ? (
+                        <div className="cell-secondary nowrap-inline">Kembali {formatDate(loan.returnDate)}</div>
+                      ) : null}
+                    </td>
+                  </tr>
+                )
+              })}
+              {!loading && filtered.length === 0 ? (
+                <tr>
+                  <td colSpan="7">
+                    <EmptyState
+                      Icon={IconHistory}
+                      title="Tidak ada transaksi yang cocok"
+                      hint="Ganti filter atau ubah kata kunci pencarian."
                     />
                   </td>
-                </tr>
-              ))}
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan="10" className="empty">Belum ada transaksi yang cocok dengan filter.</td>
                 </tr>
               ) : null}
             </tbody>
           </table>
         </div>
-        <div className="card__header" style={{ borderTop: '1px solid var(--border)', borderBottom: 'none' }}>
-          <span className="card__title">Total denda pada daftar ini</span>
-          <strong>{formatRupiah(totalFine)}</strong>
+
+        <Pagination pager={pager} />
+
+        <div className="card__footer card__footer--split">
+          <span>Total denda pada daftar ini{hasProjected ? ' (termasuk perkiraan)' : ''}</span>
+          <strong className="card__footer-value">{formatRupiah(totalFine)}</strong>
         </div>
       </section>
     </>

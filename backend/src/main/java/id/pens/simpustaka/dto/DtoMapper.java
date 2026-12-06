@@ -1,6 +1,7 @@
 package id.pens.simpustaka.dto;
 
 import id.pens.simpustaka.domain.Book;
+import id.pens.simpustaka.domain.Loan;
 import id.pens.simpustaka.domain.Member;
 import id.pens.simpustaka.domain.MemberType;
 
@@ -14,7 +15,7 @@ public final class DtoMapper {
 
     public static BookResponse toBook(Book book) {
         return new BookResponse(book.getId(), book.getTitle(), book.getAuthor(), book.getCategory(),
-                book.getStock(), book.isAvailable());
+                book.getTotalCopies(), book.getAvailableCopies(), book.isAvailable());
     }
 
     public static List<BookResponse> toBooks(List<Book> books) {
@@ -35,6 +36,7 @@ public final class DtoMapper {
     public static LoanResponse toLoan(id.pens.simpustaka.domain.Loan loan, boolean active) {
         Member member = loan.getMember();
         Book book = loan.getBook();
+        java.time.LocalDate today = java.time.LocalDate.now();
         return new LoanResponse(
                 loan.getId(),
                 member.getId(),
@@ -50,7 +52,11 @@ public final class DtoMapper {
                 loan.getLateDays(),
                 loan.getFine(),
                 member.getFineRatePerDay(),
-                member.getLoanPeriodDays());
+                member.getLoanPeriodDays(),
+                loan.getRenewalCount(),
+                loan.isOverdue(today),
+                loan.daysUntilDue(today),
+                active && !loan.isOverdue(today) && loan.getRenewalCount() < Loan.MAX_RENEWALS);
     }
 
     public static List<LoanResponse> toLoans(List<id.pens.simpustaka.domain.Loan> loans) {
