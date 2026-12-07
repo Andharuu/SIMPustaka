@@ -29,6 +29,7 @@ export default function Select({
   const [activeIndex, setActiveIndex] = useState(0)
 
   const rootRef = useRef(null)
+  const triggerRef = useRef(null)
   const listRef = useRef(null)
   const searchRef = useRef(null)
   const generatedId = useId()
@@ -47,16 +48,19 @@ export default function Select({
       .includes(needle))
   }, [options, query])
 
-  const close = useCallback(() => {
+  const close = useCallback((restoreFocus = false) => {
     setOpen(false)
     setQuery('')
+    if (restoreFocus) {
+      triggerRef.current?.focus()
+    }
   }, [])
 
   // Tutup saat klik di luar komponen.
   useEffect(() => {
     if (!open) return undefined
     const onPointerDown = (event) => {
-      if (rootRef.current && !rootRef.current.contains(event.target)) close()
+      if (rootRef.current && !rootRef.current.contains(event.target)) close(false)
     }
     document.addEventListener('mousedown', onPointerDown)
     return () => document.removeEventListener('mousedown', onPointerDown)
@@ -88,7 +92,7 @@ export default function Select({
   const commit = (option) => {
     if (!option) return
     onChange(option.value)
-    close()
+    close(true)
   }
 
   const onKeyDown = (event) => {
@@ -105,7 +109,11 @@ export default function Select({
     switch (event.key) {
       case 'Escape':
         event.preventDefault()
-        close()
+        event.stopPropagation()
+        close(true)
+        break
+      case 'Tab':
+        close(true)
         break
       case 'ArrowDown':
         event.preventDefault()
@@ -137,6 +145,7 @@ export default function Select({
   return (
     <div className={`select${open ? ' select--open' : ''}`} ref={rootRef}>
       <button
+        ref={triggerRef}
         type="button"
         id={id}
         className={`select__trigger${selected ? '' : ' select__trigger--empty'}`}
@@ -189,6 +198,7 @@ export default function Select({
                     id={`${listboxId}-${index}`}
                     data-index={index}
                     role="option"
+                    tabIndex={-1}
                     aria-selected={isSelected}
                     className={`select__option${isActive ? ' select__option--active' : ''}${isSelected ? ' select__option--selected' : ''}`}
                     onMouseEnter={() => setActiveIndex(index)}

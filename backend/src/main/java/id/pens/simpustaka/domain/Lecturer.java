@@ -1,12 +1,5 @@
 package id.pens.simpustaka.domain;
 
-/**
- * Anggota kategori Dosen.
- *
- * <p>Menerapkan <b>Inheritance</b> dari {@link Member} dan <b>Polymorphism</b> melalui
- * Method Overriding pada aturan sirkulasi: kuota 5 buku, durasi pinjam 14 hari,
- * denda Rp2.000 per hari keterlambatan.</p>
- */
 public class Lecturer extends Member {
 
     public static final int LOAN_QUOTA = 5;

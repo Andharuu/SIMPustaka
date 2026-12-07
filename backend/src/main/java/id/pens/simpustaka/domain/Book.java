@@ -2,16 +2,6 @@ package id.pens.simpustaka.domain;
 
 import id.pens.simpustaka.exception.ValidationException;
 
-/**
- * Kelas Book merepresentasikan koleksi buku perpustakaan.
- *
- * <p>Menerapkan Encapsulation: seluruh atribut bersifat private dan hanya dapat
- * diakses/diubah melalui getter, setter, serta method eksemplar yang tervalidasi.</p>
- *
- * <p>Jumlah eksemplar dipisah menjadi {@code totalCopies} (seluruh eksemplar milik
- * perpustakaan) dan {@code availableCopies} (yang ada di rak). Selisihnya adalah
- * eksemplar yang sedang dipinjam, sehingga petugas tidak perlu menghitungnya sendiri.</p>
- */
 public class Book {
 
     private String id;
@@ -21,14 +11,12 @@ public class Book {
     private int totalCopies;
     private int availableCopies;
 
-    /** Buku baru: seluruh eksemplar tersedia di rak. */
     public Book(String id, String title, String author, String category, int totalCopies) {
         this(id, title, author, category, totalCopies, totalCopies);
     }
 
-    /** Konstruktor untuk memuat buku yang sebagian eksemplarnya sedang dipinjam. */
     public Book(String id, String title, String author, String category,
-                int totalCopies, int availableCopies) {
+            int totalCopies, int availableCopies) {
         setId(id);
         setTitle(title);
         setAuthor(author);
@@ -104,10 +92,6 @@ public class Book {
         return totalCopies - availableCopies;
     }
 
-    /**
-     * Mengubah jumlah total eksemplar. Eksemplar yang sedang dipinjam tetap
-     * dihitung, sehingga total tidak boleh lebih kecil dari jumlah itu.
-     */
     public void setTotalCopies(int totalCopies) {
         if (totalCopies < 0) {
             throw new ValidationException("Jumlah eksemplar buku tidak boleh negatif");
@@ -121,7 +105,6 @@ public class Book {
         this.availableCopies = totalCopies - borrowed;
     }
 
-    /** Mengurangi eksemplar tersedia sebanyak satu saat buku dipinjam. */
     public void borrowCopy() {
         if (availableCopies <= 0) {
             throw new ValidationException("Stok buku \"" + title + "\" habis, buku tidak tersedia");
@@ -129,7 +112,6 @@ public class Book {
         this.availableCopies--;
     }
 
-    /** Menambah eksemplar tersedia sebanyak satu saat buku dikembalikan. */
     public void returnCopy() {
         if (availableCopies >= totalCopies) {
             throw new ValidationException("Seluruh eksemplar buku \"" + title + "\" sudah ada di rak");
@@ -137,10 +119,6 @@ public class Book {
         this.availableCopies++;
     }
 
-    /**
-     * Dipakai saat memuat berkas format lama (tanpa kolom total): total
-     * dipulihkan sebagai eksemplar tersedia ditambah yang sedang dipinjam.
-     */
     public void restoreTotalFromBorrowed(int borrowedCopies) {
         if (borrowedCopies < 0) {
             throw new ValidationException("Jumlah eksemplar dipinjam tidak boleh negatif");

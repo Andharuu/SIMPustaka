@@ -8,20 +8,27 @@ import java.time.temporal.ChronoUnit;
 /**
  * Kelas Loan merepresentasikan transaksi peminjaman buku.
  *
- * <p>Menyimpan ID transaksi, data anggota, data buku, tanggal peminjaman,
+ * <p>
+ * Menyimpan ID transaksi, data anggota, data buku, tanggal peminjaman,
  * tanggal jatuh tempo, tanggal pengembalian aktual, denda, serta status
  * pengembalian. Tanggal jatuh tempo ditentukan otomatis dari kategori anggota
- * (FR-05) dan denda dihitung otomatis saat pengembalian (FR-07).</p>
+ * (FR-05) dan denda dihitung otomatis saat pengembalian (FR-07).
+ * </p>
  *
- * <p>Nilai jatuh tempo serta tarif denda diambil dari objek {@link Member},
+ * <p>
+ * Nilai jatuh tempo serta tarif denda diambil dari objek {@link Member},
  * sehingga perilaku berbeda antara Student dan Lecturer terjadi secara
- * dinamis melalui Polymorphism.</p>
+ * dinamis melalui Polymorphism.
+ * </p>
  */
 public class Loan {
 
     public static final String STATUS_BORROWED = "BORROWED";
     public static final String STATUS_RETURNED = "RETURNED";
-    /** Batas perpanjangan per transaksi; tiap perpanjangan menambah satu durasi pinjam kategori anggota. */
+    /**
+     * Batas perpanjangan per transaksi; tiap perpanjangan menambah satu durasi
+     * pinjam kategori anggota.
+     */
     public static final int MAX_RENEWALS = 2;
 
     private final String id;
@@ -59,9 +66,11 @@ public class Loan {
         this.lateDays = 0;
     }
 
-    /** Konstruktor untuk memuat kembali transaksi yang sudah ada dari penyimpanan. */
+    /**
+     * Konstruktor untuk memuat kembali transaksi yang sudah ada dari penyimpanan.
+     */
     public Loan(String id, Member member, Book book, LocalDate loanDate, LocalDate returnDate,
-                long fine, int lateDays, String status) {
+            long fine, int lateDays, String status) {
         this(id, member, book, loanDate);
         if (returnDate != null) {
             if (returnDate.isBefore(this.loanDate)) {
@@ -76,7 +85,7 @@ public class Loan {
 
     /** Konstruktor pemuatan data yang menyertakan jumlah perpanjangan. */
     public Loan(String id, Member member, Book book, LocalDate loanDate, LocalDate returnDate,
-                long fine, int lateDays, String status, int renewalCount) {
+            long fine, int lateDays, String status, int renewalCount) {
         this(id, member, book, loanDate, returnDate, fine, lateDays, status);
         if (renewalCount < 0 || renewalCount > MAX_RENEWALS) {
             throw new ValidationException("Jumlah perpanjangan transaksi " + id + " tidak valid: " + renewalCount);
@@ -132,7 +141,8 @@ public class Loan {
 
     /**
      * Memperpanjang peminjaman sebesar satu durasi pinjam kategori anggota.
-     * Syarat: transaksi masih aktif, belum lewat jatuh tempo, dan belum mencapai batas perpanjangan.
+     * Syarat: transaksi masih aktif, belum lewat jatuh tempo, dan belum mencapai
+     * batas perpanjangan.
      */
     public void renew(LocalDate today) {
         if (isReturned()) {
@@ -165,7 +175,9 @@ public class Loan {
         return STATUS_RETURNED.equals(status);
     }
 
-    /** Menghitung jumlah hari keterlambatan relatif terhadap tanggal jatuh tempo. */
+    /**
+     * Menghitung jumlah hari keterlambatan relatif terhadap tanggal jatuh tempo.
+     */
     public int calculateLateDays(LocalDate referenceDate) {
         LocalDate checked = requireDate(referenceDate, "Tanggal pengembalian");
         long days = ChronoUnit.DAYS.between(dueDate, checked);
@@ -193,7 +205,10 @@ public class Loan {
         return this.fine;
     }
 
-    /** Jumlah hari keterlambatan bila tanggal acuan melewati jatuh tempo (tanpa mengubah data). */
+    /**
+     * Jumlah hari keterlambatan bila tanggal acuan melewati jatuh tempo (tanpa
+     * mengubah data).
+     */
     public int previewLateDays(LocalDate referenceDate) {
         return calculateLateDays(referenceDate);
     }

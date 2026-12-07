@@ -27,17 +27,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Implementasi {@link DataManager} menggunakan File Handling (FR-09, FR-10, FR-11).
- *
- * <p>Format berkas: teks UTF-8 dengan satu record per baris dan pemisah titik-koma
- * {@code ;}, dibagi menjadi tiga blok {@code [BOOK]}, {@code [MEMBER]}, dan {@code [LOAN]}.
- * Penulisan dilakukan secara atomik (berkas sementara lalu diganti) agar data lama
- * tidak rusak bila proses penyimpanan gagal di tengah jalan.</p>
- *
- * <p>Seluruh operasi I/O dan parsing dibungkus blok try-catch sebagai penerapan
- * Exception Handling.</p>
- */
 @Component
 public class FileDataManager implements DataManager {
 
@@ -180,7 +169,8 @@ public class FileDataManager implements DataManager {
                         membersById.put(member.getId(), member);
                     }
                     case HEADER_LOAN -> {
-                        // Format baru 10 kolom (+perpanjangan); format lama 9 kolom dianggap 0 perpanjangan.
+                        // Format baru 10 kolom (+perpanjangan); format lama 9 kolom dianggap 0
+                        // perpanjangan.
                         if (parts.length != 9 && parts.length != 10) {
                             throw new DataAccessException("Berkas data tidak valid pada baris " + lineNumber
                                     + ": jumlah kolom data transaksi harus 9 atau 10, ditemukan " + parts.length);

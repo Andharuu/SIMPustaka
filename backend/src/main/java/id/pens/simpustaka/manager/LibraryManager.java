@@ -23,17 +23,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-/**
- * Kelas LibraryManager — pusat pengelolaan operasional perpustakaan.
- *
- * <p>Bertanggung jawab atas pengelolaan data buku, data anggota, pencarian data,
- * pemrosesan transaksi peminjaman dan pengembalian beserta validasinya, serta
- * koordinasi penyimpanan data melalui {@link DataManager}.</p>
- *
- * <p>Kumpulan data dikelola menggunakan Java Collection Framework ({@link ArrayList})
- * sesuai rancangan sistem. Setiap operasi tulis diikuti penyimpanan data agar data
- * tetap permanen (FR-09).</p>
- */
 @Component
 public class LibraryManager {
 
@@ -51,16 +40,6 @@ public class LibraryManager {
         this.dataManager = dataManager;
     }
 
-    // =====================================================================
-    // FR-10 Pembacaan data
-    // =====================================================================
-
-    /**
-     * Memuat kembali data yang tersimpan saat aplikasi dijalankan.
-     * Bila berkas data rusak, data yang gagal dimuat tidak mematikan aplikasi;
-     * kesalahan dicatat dan koleksi dibiarkan kosong agar petugas dapat bekerja
-     * kembali (Exception Handling).
-     */
     public synchronized void loadFromStorage() {
         try {
             LibrarySnapshot snapshot = dataManager.loadData();
@@ -146,7 +125,8 @@ public class LibraryManager {
             throw new ValidationException("Buku \"" + book.getTitle()
                     + "\" tidak dapat dihapus karena masih dipinjam pada " + activeLoans + " transaksi aktif");
         }
-        // Riwayat transaksi merujuk buku ini; menghapusnya membuat berkas data tidak konsisten saat dimuat ulang.
+        // Riwayat transaksi merujuk buku ini; menghapusnya membuat berkas data tidak
+        // konsisten saat dimuat ulang.
         long history = loans.stream()
                 .filter(loan -> loan.getBook().getId().equals(book.getId()))
                 .count();
@@ -181,7 +161,8 @@ public class LibraryManager {
         if (members.stream().anyMatch(member -> member.getId().equalsIgnoreCase(cleanId))) {
             throw new ValidationException("ID anggota " + cleanId + " sudah digunakan");
         }
-        if (members.stream().anyMatch(member -> member.getIdentityNumber().equalsIgnoreCase(normalize(identityNumber)))) {
+        if (members.stream()
+                .anyMatch(member -> member.getIdentityNumber().equalsIgnoreCase(normalize(identityNumber)))) {
             throw new ValidationException("Nomor identitas " + identityNumber + " sudah terdaftar");
         }
         Member member = instantiateMember(type, cleanId, name, identityNumber);
@@ -241,7 +222,9 @@ public class LibraryManager {
     // FR-03 Pencarian data
     // =====================================================================
 
-    /** Mencari buku berdasarkan judul atau identitas buku (ID, penulis, kategori). */
+    /**
+     * Mencari buku berdasarkan judul atau identitas buku (ID, penulis, kategori).
+     */
     public synchronized List<Book> searchBooks(String keyword) {
         String needle = normalize(keyword);
         if (needle.isEmpty()) {
@@ -297,7 +280,10 @@ public class LibraryManager {
         return loans.stream().filter(loan -> !loan.isReturned()).toList();
     }
 
-    /** Transaksi aktif yang melewati jatuh tempo pada tanggal acuan (null = hari ini), terlama di atas. */
+    /**
+     * Transaksi aktif yang melewati jatuh tempo pada tanggal acuan (null = hari
+     * ini), terlama di atas.
+     */
     public synchronized List<Loan> getOverdueLoans(LocalDate referenceDate) {
         LocalDate today = referenceDate == null ? LocalDate.now() : referenceDate;
         return loans.stream()
@@ -326,9 +312,11 @@ public class LibraryManager {
      * Mencatat transaksi peminjaman (FR-04) dan menentukan jatuh tempo secara
      * otomatis berdasarkan kategori anggota (FR-05).
      *
-     * <p>Validasi yang dilakukan: identitas anggota, identitas buku, ketersediaan
+     * <p>
+     * Validasi yang dilakukan: identitas anggota, identitas buku, ketersediaan
      * stok, duplikasi peminjaman buku yang sama, serta batas kuota peminjaman
-     * sesuai kategori anggota.</p>
+     * sesuai kategori anggota.
+     * </p>
      */
     public synchronized Loan borrowBook(String memberId, String bookId, LocalDate loanDate) {
         Member member = findMember(memberId);
@@ -336,7 +324,8 @@ public class LibraryManager {
         LocalDate effectiveDate = loanDate == null ? LocalDate.now() : loanDate;
 
         if (!book.isAvailable()) {
-            throw new ValidationException("Stok buku \"" + book.getTitle() + "\" habis, transaksi tidak dapat diproses");
+            throw new ValidationException(
+                    "Stok buku \"" + book.getTitle() + "\" habis, transaksi tidak dapat diproses");
         }
         boolean alreadyBorrowed = loans.stream()
                 .anyMatch(loan -> !loan.isReturned()
@@ -382,7 +371,10 @@ public class LibraryManager {
         return loan;
     }
 
-    /** Menghitung denda yang akan muncul bila transaksi dikembalikan pada tanggal tertentu. */
+    /**
+     * Menghitung denda yang akan muncul bila transaksi dikembalikan pada tanggal
+     * tertentu.
+     */
     public synchronized int previewLateDays(String loanId, LocalDate returnDate) {
         return findLoan(loanId).previewLateDays(returnDate == null ? LocalDate.now() : returnDate);
     }
@@ -403,7 +395,10 @@ public class LibraryManager {
         return "TRX-" + loanDate.format(LOAN_ID_DATE) + "-" + String.format("%04d", loanSequence);
     }
 
-    /** Menyimpan data setelah perubahan; kegagalan penyimpanan dilaporkan sebagai kesalahan proses. */
+    /**
+     * Menyimpan data setelah perubahan; kegagalan penyimpanan dilaporkan sebagai
+     * kesalahan proses.
+     */
     private void persistSafely() {
         try {
             persist();
